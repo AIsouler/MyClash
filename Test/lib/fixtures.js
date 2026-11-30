@@ -182,6 +182,110 @@ function hostsMappedSubscription() {
   };
 }
 
+/**
+ * 节点域名由本地 listen 监听解析的场景：proxy-server-nameserver 非空（公共 DNS），
+ * 但 proxy-server-nameserver-policy 中的节点域名条目均指向本地 listen。
+ * 期望：仍触发 hosts 改写；指向本地 listen 的 policy 条目在提取时被丢弃。
+ */
+function localListenPolicySubscription() {
+  return {
+    dns: {
+      listen: '127.0.0.1:7874',
+      nameserver: ['https://223.5.5.5/dns-query'],
+      'proxy-server-nameserver': ['https://223.5.5.5/dns-query'],
+      'proxy-server-nameserver-policy': {
+        // 字符串写法
+        'sg.example.com': 'udp://127.0.0.1:7874',
+        // 单元素数组写法（长度仍为 1）
+        'jp.example.com': ['udp://127.0.0.1:7874'],
+        // 无 hosts 映射的节点域名，用于验证条目被丢弃
+        'hk.example.com': 'udp://127.0.0.1:7874',
+      },
+      'fake-ip-filter': ['sg.example.com', 'jp.example.com', '+.cdn-example.com'],
+    },
+    hosts: {
+      'sg.example.com': 'sg-cdn.cdn-example.com',
+      'jp.example.com': '10.0.0.2',
+      'us.example.com': 'us-cdn.example.xyz',
+    },
+    proxies: [
+      { name: '🇸🇬 新加坡 01', type: 'ss', server: 'sg.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x' },
+      { name: '🇯🇵 日本 01', type: 'ss', server: 'jp.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x' },
+      { name: '🇭🇰 香港 01', type: 'ss', server: 'hk.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x' },
+      // 不在 proxy-server-nameserver-policy 中：仅命中条件 4 时不应被改写
+      { name: '🇺🇸 美国 01', type: 'ss', server: 'us.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x' },
+    ],
+  };
+}
+
+/**
+ * 私有节点域名 + hosts 映射场景（取自真实订阅）：
+ * 节点域名经 proxy-server-nameserver-policy 指向本地 listen 监听，hosts 把节点域名映射为
+ * 国内 CDN 域名或固定 IP；`US-FREE` 不在 policy 中，用于验证条件 4 命中后为全量改写。
+ */
+function nowhereBackendSubscription() {
+  return {
+    dns: {
+      enable: true,
+      listen: '127.0.0.1:7874',
+      nameserver: ['https://223.5.5.5/dns-query'],
+      'proxy-server-nameserver': ['https://223.5.5.5/dns-query'],
+      'proxy-server-nameserver-policy': {
+        'sg-aws-stable.private.nowhere-backend.xyz': 'udp://127.0.0.1:7874',
+        'jp-aws-stable.private.nowhere-backend.xyz': 'udp://127.0.0.1:7874',
+      },
+      'fake-ip-filter': [
+        'aws-sg-apccd.domestic.nowhere-backend.xyz',
+        'cdn-jp-hccc.domestic.nowhere-backend.xyz',
+        'sg-aws-stable.private.nowhere-backend.xyz',
+        'jp-aws-stable.private.nowhere-backend.xyz',
+        'hk-sakura.private.nowhere-backend.xyz',
+        '*.lan',
+      ],
+    },
+    hosts: {
+      'hk-sakura.private.nowhere-backend.xyz': '152.175.13.8',
+      'sg-aws-stable.private.nowhere-backend.xyz': 'aws-sg-apccd.domestic.nowhere-backend.xyz',
+      'jp-aws-stable.private.nowhere-backend.xyz': 'cdn-jp-hccc.domestic.nowhere-backend.xyz',
+      'us-free.private.nowhere-backend.xyz': 'us-cdn.domestic.nowhere-backend.xyz',
+    },
+    proxies: [
+      {
+        name: '🇸🇬 SG-FAKE',
+        type: 'ss',
+        server: 'sg-aws-stable.private.nowhere-backend.xyz',
+        port: 443,
+        cipher: 'aes-256-gcm',
+        password: 'x',
+      },
+      {
+        name: '🇯🇵 JP-FAKE',
+        type: 'ss',
+        server: 'jp-aws-stable.private.nowhere-backend.xyz',
+        port: 443,
+        cipher: 'aes-256-gcm',
+        password: 'x',
+      },
+      {
+        name: '🇭🇰 HK-SAKURA',
+        type: 'ss',
+        server: 'hk-sakura.private.nowhere-backend.xyz',
+        port: 443,
+        cipher: 'aes-256-gcm',
+        password: 'x',
+      },
+      {
+        name: '🇺🇸 US-FREE',
+        type: 'ss',
+        server: 'us-free.private.nowhere-backend.xyz',
+        port: 443,
+        cipher: 'aes-256-gcm',
+        password: 'x',
+      },
+    ],
+  };
+}
+
 /** 逐字符插入零宽空格 U+200B，模拟部分机场对节点名的处理 */
 function withInvisibleChars(name) {
   return name.split('').join('\u200B');
@@ -248,6 +352,8 @@ module.exports = {
   emptySubscription,
   allFilteredSubscription,
   hostsMappedSubscription,
+  localListenPolicySubscription,
+  nowhereBackendSubscription,
   invisibleCharsSubscription,
   homeBroadbandSubscription,
   withInvisibleChars,

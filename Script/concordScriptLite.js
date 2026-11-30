@@ -1363,8 +1363,9 @@ function createHostFinder(hostEntries) {
  * 根据订阅 hosts 映射改写节点 server，改写后无需再复制 hosts 进新配置。
  * 支持链式映射（如 a: b、b: c 时节点 a 改写为 c）；
  * 回环映射（a: b、b: a）由内核校验拒绝，此处仅以已访问集合防御性终止
+ * onRewrite(source, target) 可选：每完成一次改写回调一次，由调用方收集被改写的域名
  */
-function applyHostsToProxies(proxies, hosts) {
+function applyHostsToProxies(proxies, hosts, onRewrite) {
   if (!hosts || typeof hosts !== 'object') return proxies;
 
   const hostEntries = Object.entries(hosts)
@@ -1404,7 +1405,10 @@ function applyHostsToProxies(proxies, hosts) {
   return proxies.map((proxy) => {
     if (typeof proxy.server !== 'string') return proxy;
     const server = resolve(proxy.server);
-    return server === proxy.server ? proxy : { ...proxy, server };
+    if (server === proxy.server) return proxy;
+
+    if (onRewrite) onRewrite(proxy.server, server);
+    return { ...proxy, server };
   });
 }
 
@@ -1485,38 +1489,88 @@ function simplifyDomainPolicy(policy) {
 }
 
 /**
+ * 判断单个 DNS 是否指向本地监听（忽略大小写、不比较端口）：
+ * 1. 指向回环地址 127.0.0.1（如 udp://127.0.0.1:7874）
+ * 2. DNS 值包含非空的 listen 值
+ */
+function isLocalListenDns(dns, listenValue) {
+  const value = String(dns ?? '').toLowerCase();
+  if (value.length === 0) return false;
+
+  if (value.includes('127.0.0.1')) return true;
+
+  if (typeof listenValue !== 'string' || listenValue.length === 0) return false;
+
+  return value.includes(listenValue.toLowerCase());
+}
+
+/**
+ * 判断单个 DNS 或 policy 条目的 DNS 列表是否「有且仅有一条」且指向本地 listen 监听
+ * （如 listen 为 127.0.0.1:7874 时的 udp://127.0.0.1:7874）
+ */
+function isSingleLocalListenDns(dnsValue, listenValue) {
+  const dnsList = (Array.isArray(dnsValue) ? dnsValue : [dnsValue]).filter(
+    (value) => String(value ?? '').trim() !== '',
+  );
+
+  return dnsList.length === 1 && isLocalListenDns(dnsList[0], listenValue);
+}
+
+/**
  * 构建 DNS 与 hosts：保留私有 DNS、节点域名 policy/fake-ip-filter，并按 hosts 改写节点 server
- * hosts改写条件（满足任意一个条件即可）：
- * 1. proxy-server-nameserver 不存在或为空
- * 2. proxy-server-nameserver 有且仅有一个 DNS 并且该 DNS 包含非空的 listen 值
- * 3. proxy-server-nameserver 有且仅有一个 DNS 并且该 DNS 包含 127.0.0.1 并且 listen 包含 0.0.0.0
+ * 按 proxy-server-nameserver 是否存在分两种情况（DNS 与策略字段成对取用）：
+ * - 不存在（缺失 / 空串 / 只含空值同义）→ **无条件**按 hosts 改写；
+ *   私有 DNS 取自 nameserver，节点域名策略取自 nameserver-policy
+ * - 存在 → 满足任一条件时改写：有且仅有一条 DNS 且指向本地监听（含非空 listen 值，或指向回环
+ *   127.0.0.1）；或 proxy-server-nameserver-policy 中存在「仅一条 DNS 且指向本地监听」的节点域名
+ *   条目（不要求全部条目满足）；
+ *   私有 DNS 取自 proxy-server-nameserver，节点域名策略取自 proxy-server-nameserver-policy
+ * 两种情况都丢弃指向本地 listen 的 policy 条目（新配置不再提供该监听），其特征是该节点域名已由
+ * hosts 改写，原域名不再分配私有 DNS；私有 DNS 逐域补齐（仅对缺少专属策略的节点域名写入
+ * 「节点域名: 私有 DNS」），且不覆盖 hosts 改写后的目标域名与被丢弃条目对应的节点域名
  */
 function buildDnsAndHostsConfig(config, filteredProxies) {
   const originalDnsConfig = config.dns || {};
   const listenValue = originalDnsConfig['listen'];
-  const rawProxyServerNameservers = originalDnsConfig['proxy-server-nameserver'];
 
-  const proxyServerNameservers = (
-    Array.isArray(rawProxyServerNameservers)
-      ? rawProxyServerNameservers
-      : rawProxyServerNameservers === undefined || rawProxyServerNameservers === null
-        ? []
-        : [rawProxyServerNameservers]
-  ).filter((dns) => String(dns ?? '').trim() !== '');
+  const normalizeDnsList = (raw) =>
+    (Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw]).filter(
+      (dns) => String(dns ?? '').trim() !== '',
+    );
 
-  const isProxyServerNameserverEmpty = proxyServerNameservers.length === 0;
+  const toPolicyEntries = (raw) => (raw && typeof raw === 'object' ? Object.entries(raw) : []);
 
-  const shouldRewriteByListen =
-    proxyServerNameservers.length === 1 &&
-    typeof listenValue === 'string' &&
-    listenValue.length > 0 &&
-    (proxyServerNameservers.some((dns) => String(dns).toLowerCase().includes(listenValue.toLowerCase())) ||
-      (listenValue.includes('0.0.0.0') &&
-        proxyServerNameservers.some((dns) => String(dns).toLowerCase().includes('127.0.0.1'))));
+  const proxyServerNameservers = normalizeDnsList(originalDnsConfig['proxy-server-nameserver']);
+  const hasProxyServerNameserver = proxyServerNameservers.length > 0;
 
-  const shouldRewriteByHosts = isProxyServerNameserverEmpty || shouldRewriteByListen;
+  const policyEntries = toPolicyEntries(
+    hasProxyServerNameserver
+      ? originalDnsConfig['proxy-server-nameserver-policy']
+      : originalDnsConfig['nameserver-policy'],
+  );
 
-  const mappedProxies = shouldRewriteByHosts ? applyHostsToProxies(filteredProxies, config.hosts) : filteredProxies;
+  const originalProxyDomains = new Set(
+    filteredProxies
+      .filter((proxy) => typeof proxy.server === 'string')
+      .map((proxy) => proxy.server.toLowerCase())
+      .filter((server) => !isIpAddress(server)),
+  );
+
+  const isOriginalProxyDomain = createDomainMatcher(originalProxyDomains);
+
+  const shouldRewriteByPolicy = policyEntries
+    .filter(([domain]) => isOriginalProxyDomain(domain))
+    .some(([, dns]) => isSingleLocalListenDns(dns, listenValue));
+
+  const shouldRewriteByHosts =
+    !hasProxyServerNameserver || isSingleLocalListenDns(proxyServerNameservers, listenValue) || shouldRewriteByPolicy;
+
+  const rewriteTargets = new Set();
+  const mappedProxies = shouldRewriteByHosts
+    ? applyHostsToProxies(filteredProxies, config.hosts, (source, target) => {
+        if (source.toLowerCase() !== target.toLowerCase()) rewriteTargets.add(target.toLowerCase());
+      })
+    : filteredProxies;
 
   const proxyDomains = new Set(
     mappedProxies
@@ -1527,29 +1581,32 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
 
   const matchProxyDomain = createDomainMatcher(proxyDomains);
 
-  const privateProxyServerNameservers = shouldRewriteByHosts ? [] : proxyServerNameservers;
-
   const isCommonDns = (dns) => {
     const value = String(dns).trim().toLowerCase();
     if (value === 'system' || value === 'system://') return true;
+
+    if (isLocalListenDns(value, listenValue)) return true;
 
     return commonDnsRegex.test(value);
   };
 
   const privateDNS = [
     ...new Set(
-      [...(originalDnsConfig['nameserver'] || []), ...privateProxyServerNameservers]
+      (hasProxyServerNameserver ? proxyServerNameservers : normalizeDnsList(originalDnsConfig['nameserver']))
         .map(stripDnsSuffix)
         .filter((dns) => dns.length > 0 && !isCommonDns(dns)),
     ),
   ];
 
   const matchedProxyPolicy = {};
-  for (const [domain, dns] of Object.entries({
-    ...originalDnsConfig['nameserver-policy'],
-    ...originalDnsConfig['proxy-server-nameserver-policy'],
-  })) {
+  const discardedPolicyPatterns = [];
+  for (const [domain, dns] of policyEntries) {
     if (!matchProxyDomain(domain)) continue;
+
+    if (isSingleLocalListenDns(dns, listenValue)) {
+      discardedPolicyPatterns.push(domain);
+      continue;
+    }
 
     const stripedDns = Array.isArray(dns) ? dns.map(stripDnsSuffix).filter((d) => d.length > 0) : stripDnsSuffix(dns);
     if (Array.isArray(stripedDns) && stripedDns.length === 0) continue;
@@ -1557,8 +1614,13 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
     matchedProxyPolicy[domain] = stripedDns;
   }
 
-  if (privateDNS.length > 0 && Object.keys(matchedProxyPolicy).length === 0) {
+  const coveredPolicyDomains = [...discardedPolicyPatterns, ...Object.keys(matchedProxyPolicy)];
+  const isPolicyCovered = (domain) => coveredPolicyDomains.some((pattern) => matchDomainPattern(pattern, domain));
+
+  if (privateDNS.length > 0) {
     for (const domain of proxyDomains) {
+      if (rewriteTargets.has(domain) || isPolicyCovered(domain)) continue;
+
       matchedProxyPolicy[domain] = privateDNS;
     }
   }

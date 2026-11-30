@@ -90,7 +90,7 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
 
   // ---------------- DNS 与 hosts ----------------
   h.section('集成测试 · DNS 与 hosts');
-  h.test('默认与代理服务器 DNS 使用各自的固定公共 DNS；无专属策略时私有 DNS 合并写入节点域名 policy', () => {
+  h.test('proxy-server-nameserver 存在：私有 DNS 只取自它', () => {
     const cfg = fx.typicalSubscription();
     // 移除 listen 触发条件与节点专属 DNS 策略，验证私有 DNS 经 policy 生效
     delete cfg.dns.listen;
@@ -100,22 +100,21 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     const out = api.main(cfg);
     h.assertEqual(out.dns.enable, true);
     h.assertEqual(out.dns['enhanced-mode'], 'fake-ip');
-    // 相同 DNS 的节点域名按后缀压缩为一条规则；两个来源的私有 DNS 合并去重、剥离 # 后缀
+    // 相同 DNS 的节点域名按后缀压缩为一条规则；只保留 proxy-server-nameserver 的私有 DNS 并剥离 # 后缀
     const policy = out.dns['proxy-server-nameserver-policy'];
-    h.assertDeep(policy['+.example.com'], [
-      'https://private.example-dns.com/dns-query',
-      'https://private-proxy.example-dns.com/dns-query',
-    ]);
+    h.assertDeep(policy['+.example.com'], ['https://private-proxy.example-dns.com/dns-query']);
     h.assert(!('hk1.example.com' in policy), '压缩后不应保留冗余的精确子域规则');
-    // 公共 DNS 不进入 policy；私有 DNS 不应含 # 后缀
+    // 公共 DNS 不进入 policy；nameserver 的私有 DNS 不参与
     const policyText = JSON.stringify(policy);
     h.assert(!policyText.includes('8.8.8.8'), 'nameserver 公共 DNS 应被过滤');
     h.assert(!policyText.includes('223.5.5.5'), 'proxy-server-nameserver 公共 DNS 应被过滤');
+    h.assert(!policyText.includes('private.example-dns.com'), 'nameserver 的私有 DNS 不应参与');
     h.assert(!policyText.includes('#'), '私有 DNS 不应含 # 后缀');
   });
   h.test('私有 DNS 后缀处理：非 direct 剥离、direct/直连 规范化为 #DIRECT', () => {
-    // 无节点专属 DNS 策略时，私有 DNS 经 policy 生效，后缀规则随之生效
+    // 没有 proxy-server-nameserver 时私有 DNS 取自 nameserver
     const cfg = fx.typicalSubscription();
+    delete cfg.dns['proxy-server-nameserver'];
     delete cfg.dns['proxy-server-nameserver-policy'];
     cfg.dns['nameserver'] = [
       'https://private.example-dns.com/dns-query#direct',
@@ -139,27 +138,64 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     // hk1.example.com 被 hosts 映射为 IP（10.0.0.1），IP 类型的 server 不进入 policy
     h.assert(!('hk1.example.com' in policy), '映射为 IP 的节点域名不应进入 policy');
   });
-  h.test('节点域名对应 nameserver-policy 与 proxy-server-nameserver-policy 被保留', () => {
+  h.test('私有 DNS 提取：本地监听地址与公共 DNS 一并过滤（按 proxy-server-nameserver 是否存在各自取源）', () => {
+    // 存在：取自 proxy-server-nameserver
+    let cfg = fx.typicalSubscription();
+    delete cfg.dns['proxy-server-nameserver-policy'];
+    cfg.dns.listen = '10.0.0.1:7874';
+    cfg.dns['proxy-server-nameserver'] = ['udp://10.0.0.1:7874', 'https://private.example-dns.com/dns-query'];
+    let text = JSON.stringify(api.main(cfg).dns['proxy-server-nameserver-policy'] || {});
+    h.assert(!text.includes('10.0.0.1'), '含 listen 值的 DNS 应视为本地监听被过滤');
+    h.assert(text.includes('https://private.example-dns.com/dns-query'), '存在时私有 DNS 应保留');
+
+    // 不存在：取自 nameserver
+    cfg = fx.typicalSubscription();
+    delete cfg.dns['proxy-server-nameserver'];
+    delete cfg.dns['proxy-server-nameserver-policy'];
+    cfg.dns.listen = '10.0.0.1:7874';
+    cfg.dns['nameserver'] = [
+      'udp://127.0.0.1:7874',
+      'udp://10.0.0.1:7874',
+      'https://private.example-dns.com/dns-query',
+    ];
+    text = JSON.stringify(api.main(cfg).dns['proxy-server-nameserver-policy'] || {});
+    h.assert(!text.includes('127.0.0.1'), '含 127.0.0.1 的 DNS 应视为本地监听被过滤');
+    h.assert(!text.includes('10.0.0.1'), '含 listen 值的 DNS 应视为本地监听被过滤');
+    h.assert(text.includes('https://private.example-dns.com/dns-query'), '不存在时私有 DNS 应保留');
+  });
+  h.test('proxy-server-nameserver 存在：节点域名策略只看 proxy-server-nameserver-policy', () => {
     const cfg = fx.typicalSubscription();
-    // 补充 nameserver-policy 来源，验证其与 proxy-server-nameserver-policy 合并后一起保留
+    // 同时提供 nameserver-policy，验证它不参与
     cfg.dns['nameserver-policy'] = {
       'jp1.example.com': 'https://private-ns.example-dns.com/dns-query#PROXY',
       'unrelated-ns.com': 'https://foo-ns.com/dns-query',
     };
     const out = api.main(cfg);
-    // 存在节点专属 DNS 策略时优先保留（# 后缀被剥离），不生成私有 DNS 兜底；
     // hk1.example.com 被 hosts 映射为 IP（10.0.0.1）后不再匹配节点域名 → 被排除
     h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
-      // 来自 proxy-server-nameserver-policy（hk1.example.com 映射为 IP 被排除）
       '+.example.com': ['https://other-dns.com/dns-query'],
-      // 来自 nameserver-policy（#PROXY 后缀被剥离）
+    });
+  });
+  h.test('proxy-server-nameserver 不存在：节点域名策略只看 nameserver-policy', () => {
+    const cfg = fx.typicalSubscription();
+    delete cfg.dns['proxy-server-nameserver'];
+    delete cfg.dns['proxy-server-nameserver-policy'];
+    cfg.dns['nameserver'] = ['223.5.5.5'];
+    cfg.dns['nameserver-policy'] = {
+      'jp1.example.com': 'https://private-ns.example-dns.com/dns-query#PROXY',
+      'unrelated-ns.com': 'https://foo-ns.com/dns-query',
+    };
+    const out = api.main(cfg);
+    // #PROXY 后缀被剥离，非节点域名条目被过滤
+    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
       'jp1.example.com': 'https://private-ns.example-dns.com/dns-query',
     });
   });
   h.test('仅匹配部分节点域名时不压缩策略，避免后缀规则扩大匹配范围', () => {
     const cfg = fx.minimalSubscription();
+    // 无 proxy-server-nameserver → 节点域名策略取自 nameserver-policy
     cfg.dns = {
-      'proxy-server-nameserver-policy': {
+      'nameserver-policy': {
         'b.example.com': ['https://private.example-dns.com/dns-query'],
         'a.example.com': ['https://private.example-dns.com/dns-query'],
       },
@@ -173,7 +209,7 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
   h.test('策略域名与节点域名完整一致时按忽略顺序的集合比较后压缩', () => {
     const cfg = fx.minimalSubscription();
     cfg.dns = {
-      'proxy-server-nameserver-policy': {
+      'nameserver-policy': {
         'd.example.com': ['https://private.example-dns.com/dns-query'],
         'c.example.com': ['https://private.example-dns.com/dns-query'],
         'b.example.com': ['https://private.example-dns.com/dns-query'],
@@ -222,10 +258,10 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     cfg.dns.listen = '0.0.0.0:7874';
     cfg.dns['proxy-server-nameserver'] = ['udp://1.2.3.4:7874'];
     h.assertEqual(find(cfg).server, 'hk1.example.com', 'proxy-server-nameserver 不含 127.0.0.1 时不应改写');
-    // 新写法：listen 不含 0.0.0.0 → 不触发
+    // 指向回环 127.0.0.1 即视为本地监听（不再要求 listen 含 0.0.0.0）→ 触发改写
     cfg = fx.typicalSubscription();
     cfg.dns['proxy-server-nameserver'] = ['udp://127.0.0.1:7874'];
-    h.assertEqual(find(cfg).server, 'hk1.example.com', 'listen 不含 0.0.0.0 时不应改写');
+    h.assertEqual(find(cfg).server, '10.0.0.1', '指向 127.0.0.1 时应改写（listen 不含 0.0.0.0 也成立）');
     // listen 缺失或为空字符串 → 不触发，且空串不当作私有 DNS 保留
     for (const listen of [undefined, '']) {
       cfg = fx.typicalSubscription();
@@ -266,27 +302,133 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       '不应把空值写入节点域名 policy',
     );
   });
-  h.test('新写法 proxy-server-nameserver 含 127.0.0.1 且 listen 含 0.0.0.0 时触发 hosts 改写', () => {
+  h.test('proxy-server-nameserver 指向 127.0.0.1 时触发 hosts 改写（与 listen 无关）', () => {
     const cfg = fx.typicalSubscription();
-    // 新写法：listen 为 0.0.0.0:7874，proxy-server-nameserver 为 udp://127.0.0.1:7874，
-    // 仅判断两串含 127.0.0.1 与 0.0.0.0（不比较端口）→ 应触发 hosts 改写
+    // proxy-server-nameserver 为 udp://127.0.0.1:7874 → 视为本地监听（不比较端口，也不要求 listen 写法）→ 触发改写
     cfg.dns.listen = '0.0.0.0:7874';
     cfg.dns['proxy-server-nameserver'] = ['udp://127.0.0.1:7874'];
     const out = api.main(cfg);
     const p = out.proxies.find((x) => x.name === '🇭🇰 香港 01 | 中转');
-    h.assertEqual(p.server, '10.0.0.1', '含 127.0.0.1 与 0.0.0.0 时应触发 hosts 改写');
+    h.assertEqual(p.server, '10.0.0.1', '指向 127.0.0.1 时应触发 hosts 改写');
     // 端口不同也触发（不再比较端口）
     cfg.dns['proxy-server-nameserver'] = ['udp://127.0.0.1:5353'];
     const out2 = api.main(cfg);
     const p2 = out2.proxies.find((x) => x.name === '🇭🇰 香港 01 | 中转');
     h.assertEqual(p2.server, '10.0.0.1', '端口不同时仍应触发 hosts 改写');
-    // 无节点专属 DNS 策略时，私有 DNS 经 policy 生效：
-    // listen 对应的本地监听 DNS 在提取时被置空，nameserver 中的私有 DNS 保留
-    delete cfg.dns['proxy-server-nameserver-policy'];
-    const out3 = api.main(cfg);
-    const privateDNS = out3.dns['proxy-server-nameserver-policy']['+.example.com'];
-    h.assert(!privateDNS.some((d) => d.includes('udp://127.0.0.1')), 'listen 对应的本地 DNS 不应被误留为私有 DNS');
-    h.assert(privateDNS.includes('https://private.example-dns.com/dns-query'), 'nameserver 中的私有 DNS 仍应保留');
+  });
+  h.test('条件 4 命中时全量改写，指向本地监听的条目被丢弃', () => {
+    const out = api.main(fx.localListenPolicySubscription());
+    const byName = (name) => out.proxies.find((x) => x.name === name);
+
+    // proxy-server-nameserver 为公共 DNS（不满足条件 2/3），仅由 policy 判定
+    h.assertEqual(byName('🇸🇬 新加坡 01').server, 'sg-cdn.cdn-example.com', '应改写（映射为域名）');
+    h.assertEqual(byName('🇯🇵 日本 01').server, '10.0.0.2', '应改写（映射为 IP）');
+    h.assertEqual(byName('🇭🇰 香港 01').server, 'hk.example.com', '无 hosts 映射的节点保持原样');
+    h.assertEqual(byName('🇺🇸 美国 01').server, 'us-cdn.example.xyz', 'policy 未覆盖的节点同样改写（全量）');
+
+    // 指向本地监听的节点域名条目没有对应监听 → 不写入新配置
+    const policy = out.dns['proxy-server-nameserver-policy'] || {};
+    h.assert(!JSON.stringify(policy).includes('127.0.0.1'), '指向本地监听的 policy 条目应被丢弃');
+    h.assert(!('hk.example.com' in policy), '仅指向本地监听的节点域名不应保留 policy');
+    // fake-ip-filter 按改写后的节点域名匹配
+    const f = out.dns['fake-ip-filter'];
+    h.assert(f.includes('+.cdn-example.com'), '改写后目标域名对应的条目应保留');
+    h.assert(!f.includes('sg.example.com'), '已改写的原节点域名条目应被过滤');
+  });
+  h.test('条件 4 存在即成立（不要求全部条目满足）', () => {
+    const cfg = fx.localListenPolicySubscription();
+    // jp 改为远程 DNS（自身不满足条件 4），sg / hk 仍指向本地监听 → 条件 4 成立
+    cfg.dns['proxy-server-nameserver-policy']['jp.example.com'] = 'https://other.example-dns.com/dns-query';
+    const out = api.main(cfg);
+    const byName = (name) => out.proxies.find((x) => x.name === name);
+
+    h.assertEqual(byName('🇸🇬 新加坡 01').server, 'sg-cdn.cdn-example.com', '满足条件的条目覆盖的节点应改写');
+    h.assertEqual(byName('🇯🇵 日本 01').server, '10.0.0.2', '不满足条件的条目覆盖的节点同样改写（全量）');
+    h.assertEqual(byName('🇺🇸 美国 01').server, 'us-cdn.example.xyz', 'policy 未覆盖的节点同样改写（全量）');
+    // jp 的远程 DoH 条目随节点域名被改写而失效 → 不再输出
+    h.assert(!('jp.example.com' in (out.dns['proxy-server-nameserver-policy'] || {})), '已改写域名的策略条目应被丢弃');
+  });
+  h.test('被丢弃的本地监听条目对应域名不再分配私有 DNS', () => {
+    const cfg = fx.localListenPolicySubscription();
+    cfg.dns['proxy-server-nameserver'] = ['https://ns-private.example.com/dns-query'];
+    const out = api.main(cfg);
+    // hk 的条目被丢弃（说明该域名已由 hosts 改写）→ 不再套用私有 DNS；其余域名已改写，无处可补
+    h.assert(!('proxy-server-nameserver-policy' in out.dns), '被丢弃条目对应的节点域名不应再分配私有 DNS');
+  });
+  h.test('真实订阅：节点域名全部走本地 listen 时按 hosts 全量改写，策略无残留', () => {
+    const out = api.main(fx.nowhereBackendSubscription());
+    const serverOf = (name) => out.proxies.find((p) => p.name === name).server;
+    h.assertEqual(serverOf('🇸🇬 SG-FAKE'), 'aws-sg-apccd.domestic.nowhere-backend.xyz', '映射为域名');
+    h.assertEqual(serverOf('🇯🇵 JP-FAKE'), 'cdn-jp-hccc.domestic.nowhere-backend.xyz', '映射为域名');
+    h.assertEqual(serverOf('🇭🇰 HK-SAKURA'), '152.175.13.8', '映射为 IP');
+    h.assertEqual(serverOf('🇺🇸 US-FREE'), 'us-cdn.domestic.nowhere-backend.xyz', 'policy 未覆盖的节点同样改写（全量）');
+    h.assert(!('proxy-server-nameserver-policy' in out.dns), '本地监听条目全部丢弃，且无私有 DNS 可补');
+  });
+  h.test('私有 DNS 逐域补齐：仅补缺少策略的节点域名（按 proxy-server-nameserver 是否存在各自取源）', () => {
+    const expected = {
+      'a.example.com': 'https://other-dns.com/dns-query',
+      'b.example.com': ['https://ns-private.example.com/dns-query'],
+      'c.example.com': ['https://ns-private.example.com/dns-query'],
+      'd.example.com': ['https://ns-private.example.com/dns-query'],
+    };
+
+    // proxy-server-nameserver 不存在
+    let cfg = fx.minimalSubscription();
+    cfg.dns = {
+      nameserver: ['https://ns-private.example.com/dns-query'],
+      'nameserver-policy': { 'a.example.com': 'https://other-dns.com/dns-query' },
+    };
+    h.assertDeep(api.main(cfg).dns['proxy-server-nameserver-policy'], expected);
+
+    // proxy-server-nameserver 存在
+    cfg = fx.minimalSubscription();
+    cfg.dns = {
+      'proxy-server-nameserver': ['https://ns-private.example.com/dns-query'],
+      'proxy-server-nameserver-policy': { 'a.example.com': 'https://other-dns.com/dns-query' },
+    };
+    h.assertDeep(api.main(cfg).dns['proxy-server-nameserver-policy'], expected);
+  });
+  h.test('条件 4 不满足时不改写节点，远程 DoH 策略原样保留', () => {
+    const server = (cfg) => api.main(cfg).proxies.find((x) => x.name === '🇸🇬 新加坡 01').server;
+
+    // 所有节点域名条目均不满足条件 4（DNS 长度不为 1 / 指向远程 DNS）→ 不改写
+    let cfg = fx.localListenPolicySubscription();
+    cfg.dns['proxy-server-nameserver-policy'] = {
+      'sg.example.com': ['udp://127.0.0.1:7874', 'https://other.example-dns.com/dns-query'],
+      'jp.example.com': 'https://other.example-dns.com/dns-query',
+      'hk.example.com': 'https://other.example-dns.com/dns-query',
+    };
+    h.assertEqual(server(cfg), 'sg.example.com', '无节点域名条目满足条件 4 时不应改写');
+
+    // policy 仅含非节点域名条目 → 不触发
+    cfg = fx.localListenPolicySubscription();
+    cfg.dns['proxy-server-nameserver-policy'] = { 'unrelated.com': 'udp://127.0.0.1:7874' };
+    h.assertEqual(server(cfg), 'sg.example.com', 'policy 无节点域名条目时不应改写');
+
+    // 未触发时远程 DoH 策略原样输出
+    cfg = fx.localListenPolicySubscription();
+    cfg.dns['proxy-server-nameserver-policy'] = {
+      'sg.example.com': 'https://other.example-dns.com/dns-query',
+      'jp.example.com': ['https://other.example-dns.com/dns-query', 'https://another.example-dns.com/dns-query'],
+    };
+    h.assertDeep(api.main(cfg).dns['proxy-server-nameserver-policy'], {
+      'sg.example.com': 'https://other.example-dns.com/dns-query',
+      'jp.example.com': ['https://other.example-dns.com/dns-query', 'https://another.example-dns.com/dns-query'],
+    });
+  });
+  h.test('listen 缺失时指向 127.0.0.1 的条目仍按本地监听处理', () => {
+    const cfg = fx.localListenPolicySubscription();
+    delete cfg.dns.listen;
+    const out = api.main(cfg);
+    h.assertEqual(
+      out.proxies.find((x) => x.name === '🇸🇬 新加坡 01').server,
+      'sg-cdn.cdn-example.com',
+      'listen 缺失时仍应触发定向改写',
+    );
+    h.assert(
+      !JSON.stringify(out.dns['proxy-server-nameserver-policy'] || {}).includes('127.0.0.1'),
+      '指向 127.0.0.1 的策略条目应被丢弃',
+    );
   });
   h.test('无 dns/hosts 输入时生成默认配置', () => {
     const cfg = fx.typicalSubscription();
