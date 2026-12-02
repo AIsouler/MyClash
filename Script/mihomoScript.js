@@ -47,6 +47,13 @@ const ruleOptionsEnable = {
   EHentai: true, // E-Hentai网站
   AdBlock: true, // 广告拦截
 
+  // 地区策略组
+  香港: true, // 香港地区策略组
+  日本: true, // 日本地区策略组
+  美国: true, // 美国地区策略组
+  新加坡: true, // 新加坡地区策略组
+  台湾: true, // 台湾地区策略组
+
   // 以下为非分流策略配置
   极简国内外分流模式: false, // 是否启用极简国内外分流模式
   生成地区自动选择组: true, // 是否生成地区自动选择策略组
@@ -388,6 +395,13 @@ const baseGroups = [
     icon: `${iconBaseUrl}RoundRobin.svg`,
   },
 ];
+
+const regionServiceConfigs = regionDefinitions.map((region) => ({
+  name: region.name,
+  baseOption: selectBaseOption,
+  icon: region.icon,
+  isRegionGroup: true,
+}));
 
 // 定义分流策略组配置
 const serviceConfigs = [
@@ -806,6 +820,7 @@ const serviceConfigs = [
     icon: `${iconBaseUrl}AdBlock.svg`,
     rules: ['RULE-SET,category-ads,AdBlock'],
   },
+  ...regionServiceConfigs,
 ];
 
 /**
@@ -1017,12 +1032,16 @@ function buildRegionGroups(filteredProxies, customProxies) {
   const generateRateGroupEnabled = ruleOptionsEnable.生成高低倍率组;
   const generateHomeGroupEnabled = ruleOptionsEnable.生成家宽节点组;
 
+  const isRegionGroupEnabled = (region) => ruleOptionsEnable[region.name] !== false;
+
   const regionGroups = Object.fromEntries(allRegionDefinitions.map(({ name }) => [name, []]));
   const otherProxies = [];
 
   for (const proxy of [...filteredProxies, ...customProxies]) {
     const matchedRegions = getMatchedRegions(proxy.name);
-    const isRegionProxy = matchedRegions.some((region) => regionDefinitions.includes(region));
+    const isRegionProxy = matchedRegions.some(
+      (region) => regionDefinitions.includes(region) && isRegionGroupEnabled(region),
+    );
 
     for (const region of matchedRegions) {
       regionGroups[region.name].push(proxy.name);
@@ -1037,6 +1056,7 @@ function buildRegionGroups(filteredProxies, customProxies) {
     .filter(
       (r) =>
         regionGroups[r.name].length > 0 &&
+        isRegionGroupEnabled(r) &&
         (generateRateGroupEnabled || !rateRegionDefinitions.includes(r)) &&
         (generateHomeGroupEnabled || !homeRegionDefinitions.includes(r)),
     )
@@ -1118,6 +1138,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   const priorityRules = [];
   const finalRuleProviders = { ...baseRuleProviders };
 
+  const serviceGroupConfigs = serviceConfigs.filter((svc) => !svc.isRegionGroup);
   const { customProxyNames = [], customGroup = null } = customizeInfo || {};
   const filteredProxyNames = filteredProxies.map((p) => p.name);
   const allProxiesNames = [...filteredProxyNames, ...customProxyNames];
@@ -1194,7 +1215,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     icon: `${iconBaseUrl}Proxy.svg`,
   });
 
-  for (const svc of serviceConfigs) {
+  for (const svc of serviceGroupConfigs) {
     if (!ruleOptionsEnable[svc.name]) continue;
 
     (svc.priority ? priorityRules : functionalRules).push(...(svc.rules || []));
@@ -1202,7 +1223,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     Object.assign(finalRuleProviders, svc.providers || {});
   }
 
-  for (const svc of serviceConfigs) {
+  for (const svc of serviceGroupConfigs) {
     if (!ruleOptionsEnable[svc.name]) continue;
 
     const groupProxies = svc.includeAll

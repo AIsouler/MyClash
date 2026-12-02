@@ -634,6 +634,86 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       h.assertEqual(groupByName(out['proxy-groups'], '香港').hidden, true);
     }),
   );
+  h.test('关闭单个地区组 → 该组与其自动选择组都不生成，其余不受影响', () =>
+    withOptions(api, { 香港: false }, () => {
+      const out = api.main(fx.typicalSubscription());
+      const names = out['proxy-groups'].map((g) => g.name);
+      h.assert(!names.includes('香港'), '不应生成被关闭的地区组');
+      h.assert(!names.includes('香港-自动选择'), '被关闭地区的自动选择组也不应生成');
+      h.assert(names.includes('日本'), '其他地区组不受影响');
+      h.assert(!groupByName(out['proxy-groups'], 'GLOBAL').proxies.includes('香港'), 'GLOBAL 不应包含被关闭的地区组');
+      h.assert(
+        !groupByName(out['proxy-groups'], '默认代理').proxies.includes('香港'),
+        '默认代理不应包含被关闭的地区组',
+      );
+      h.assert(
+        !groupByName(out['proxy-groups'], '漏网之鱼').proxies.includes('香港'),
+        '漏网之鱼不应包含被关闭的地区组',
+      );
+      h.assert(groupByName(out['proxy-groups'], '漏网之鱼').proxies.includes('日本'), '其余地区组仍在漏网之鱼中');
+      h.assert(
+        groupByName(out['proxy-groups'], '其他节点').proxies.includes('🇭🇰 香港 01 | 中转'),
+        '被关闭地区的节点应归入其他节点',
+      );
+      h.assert(
+        !groupByName(out['proxy-groups'], '其他节点').proxies.some((name) => name.includes('日本')),
+        '仍开启地区的节点不应进入其他节点',
+      );
+    }),
+  );
+  h.test('五个地区开关与地区组名一一对应', () => {
+    for (const region of ['香港', '日本', '美国', '新加坡', '台湾']) {
+      withOptions(api, { [region]: false }, () => {
+        const out = api.main(fx.typicalSubscription());
+        h.assert(!groupByName(out['proxy-groups'], region), `关闭 ${region} 后不应生成该组`);
+      });
+    }
+  });
+  h.test('Bettbox 注册：地区组进第一页，其他节点与倍率/家宽不注册', () => {
+    const opts = api.Compatible_With_Bettbox.policyGroupOptions;
+    for (const region of ['香港', '日本', '美国', '新加坡', '台湾']) {
+      h.assert(opts.includes(region), `${region} 应注册到 Bettbox 第一页`);
+    }
+    h.assert(!opts.includes('其他节点'), '其他节点不应注册开关');
+    for (const name of ['低倍率节点', '高倍率节点', '家宽节点']) {
+      h.assert(!opts.includes(name), `${name} 不应注册到第一页`);
+    }
+    const firstRegion = Math.min(...['香港', '日本', '美国', '新加坡', '台湾'].map((name) => opts.indexOf(name)));
+    h.assert(firstRegion > opts.indexOf('AdBlock'), '地区组应排在分流组之后');
+  });
+  h.test('地区开关位置：分流开关之后、非分流开关之前', () => {
+    const keys = Object.keys(api.ruleOptionsEnable);
+    const idx = (name) => keys.indexOf(name);
+    h.assert(idx('香港') > idx('AdBlock'), '地区开关应排在分流开关之后');
+    h.assert(idx('台湾') < idx('极简国内外分流模式'), '地区开关应排在非分流开关之前');
+  });
+  h.test('地区组全关 → 其他节点、倍率组与家宽组照常生成', () =>
+    withOptions(api, { 香港: false, 日本: false, 美国: false, 新加坡: false, 台湾: false }, () => {
+      const regions = ['香港', '日本', '美国', '新加坡', '台湾'];
+      const out = api.main(fx.typicalSubscription());
+      const names = out['proxy-groups'].map((g) => g.name);
+      for (const region of regions) h.assert(!names.includes(region), `不应残留地区组 ${region}`);
+      h.assert(names.includes('其他节点'), '其他节点组不受地区开关控制');
+      h.assert(
+        groupByName(out['proxy-groups'], '其他节点').proxies.includes('🇭🇰 香港 01 | 中转'),
+        '全部地区关闭后节点应归入其他节点',
+      );
+      h.assert(names.includes('低倍率节点'), '低倍率组不受地区开关控制');
+      h.assert(names.includes('高倍率节点'), '高倍率组不受地区开关控制');
+      h.assert(
+        api.main(fx.homeBroadbandSubscription())['proxy-groups'].some((g) => g.name === '家宽节点'),
+        '家宽组不受地区开关控制',
+      );
+    }),
+  );
+  h.test('关闭地区后分流组的默认选中回退', () => {
+    const aiOf = (out) => groupByName(out['proxy-groups'], 'AI');
+    h.assertEqual(aiOf(api.main(fx.typicalSubscription()))['default-selected'], '美国', '默认选中美国');
+    withOptions(api, { 美国: false }, () => {
+      const out = api.main(fx.typicalSubscription());
+      h.assert(!('default-selected' in aiOf(out)), '美国地区关闭后不应再写默认选中');
+    });
+  });
   h.test('分流组添加所有节点=true → 分流组含全部节点', () =>
     withOptions(api, { 分流组添加所有节点: true }, () => {
       const out = api.main(fx.minimalSubscription());

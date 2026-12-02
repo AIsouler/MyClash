@@ -22,7 +22,8 @@ const EXPORT_SUFFIX = `
   toMatchableName,
   normalizeProxyName,
   fixDialerProxy,
-  ruleOptionsEnable
+  ruleOptionsEnable,
+  Compatible_With_Bettbox
 };
 // 仅全量版存在 buildCustomizeGroups，精简版无此函数时保持导出不报错
 if (typeof buildCustomizeGroups !== 'undefined') {
