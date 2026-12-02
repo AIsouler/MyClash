@@ -714,6 +714,32 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       h.assert(!('default-selected' in aiOf(out)), '美国地区关闭后不应再写默认选中');
     });
   });
+  if (scriptFile.includes('mihomoScript')) {
+    h.test('韩国地区组：全量版默认关闭，开启后按节点生成', () => {
+      const build = () => {
+        const cfg = fx.minimalSubscription();
+        cfg.proxies.push({
+          name: '🇰🇷 韩国 01',
+          type: 'ss',
+          server: 'kr.example.com',
+          port: 443,
+          cipher: 'aes-256-gcm',
+          password: 'x',
+        });
+        return api.main(cfg);
+      };
+      let out = build();
+      h.assert(!groupByName(out['proxy-groups'], '韩国'), '默认不应生成韩国组');
+      h.assert(
+        groupByName(out['proxy-groups'], '其他节点').proxies.includes('🇰🇷 韩国 01'),
+        '关闭的韩国节点应归入其他节点',
+      );
+      withOptions(api, { 韩国: true }, () => {
+        out = build();
+        h.assert(groupByName(out['proxy-groups'], '韩国').proxies.includes('🇰🇷 韩国 01'), '开启后应生成韩国组');
+      });
+    });
+  }
   h.test('分流组添加所有节点=true → 分流组含全部节点', () =>
     withOptions(api, { 分流组添加所有节点: true }, () => {
       const out = api.main(fx.minimalSubscription());

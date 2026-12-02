@@ -53,6 +53,7 @@ const ruleOptionsEnable = {
   美国: true, // 美国地区策略组
   新加坡: true, // 新加坡地区策略组
   台湾: true, // 台湾地区策略组
+  韩国: false, // 韩国地区策略组
 
   // 以下为非分流策略配置
   极简国内外分流模式: false, // 是否启用极简国内外分流模式
@@ -190,6 +191,12 @@ const regionDefinitions = [
     flag: '🇹🇼',
     regex: /🇹🇼|台湾|台北|高雄|(?<![A-Za-z])TWN?(?![A-Za-z])|taiwan/i,
     icon: `${iconBaseUrl}Taiwan.svg`,
+  },
+  {
+    name: '韩国',
+    flag: '🇰🇷',
+    regex: /🇰🇷|韩国|南韩|首尔|釜山|(?<![A-Za-z])(?:KR|KOR)(?![A-Za-z])|korea|seoul/i,
+    icon: `${iconBaseUrl}Korea.svg`,
   },
 ];
 

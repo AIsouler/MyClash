@@ -22,11 +22,11 @@
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 原始位图参考                     | `Icons/png/<Name>.png`                                                                                                                                                                                                       |
 | 统一化矢量（对外提供的就是这套） | `Icons/svg/<Name>.svg`                                                                                                                                                                                                       |
-| 命名                             | PascalCase、无下划线/连字符；png 与 svg **同名一一对应**（当前 41 对）                                                                                                                                                       |
+| 命名                             | PascalCase、无下划线/连字符；png 与 svg **同名一一对应**（当前 42 对）                                                                                                                                                       |
 | 引用格式                         | `https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/<Name>.svg`；**JS 脚本里前缀已提为 `iconBaseUrl`**，写成 `` `${iconBaseUrl}<Name>.svg` ``；YAML 不支持变量，仍写全量                                         |
-| 引用位置                         | `Script/mihomoScript.js`（44）、`Script/Script.js`（24）、`Config/mihomoConfig.yaml`（37）、`Config/mihomoConfigLite.yaml`（18）（共 123 处）                                                                                |
+| 引用位置                         | `Script/mihomoScript.js`（45）、`Script/Script.js`（24）、`Config/mihomoConfig.yaml`（37）、`Config/mihomoConfigLite.yaml`（18）（共 124 处）                                                                                |
 | 规则集引用                       | 脚本里已提为 `const ruleSetBaseUrl`（`…/gh/appshubcc/bett-rules@meta/geo/`），写成 `` `${ruleSetBaseUrl}geosite/<name>.mrs` ``；`path-in-bundle` 是包内本地路径，与之无关；当前所有规则集都走这个前缀，无第三方全量 URL 例外 |
-| 回归测试                         | `node Test/run-tests.js`（改过脚本必跑，当前 220 项；含 ES2026 语法检查与 QuickJS 实跑 `main()`）                                                                                                                            |
+| 回归测试                         | `node Test/run-tests.js`（改过脚本必跑，当前 221 项；含 ES2026 语法检查与 QuickJS 实跑 `main()`）                                                                                                                            |
 
 ---
 
@@ -851,8 +851,8 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 
 ---
 
-## 9. 当前图标清单（41）
+## 9. 当前图标清单（42）
 
-`AdBlock, Airport, America, Apple, Auto, Available, Bitcoin, Bypass, OpenAI, China, EHentai, Emby, Fcm, GitHub, Global, Google, Home, HongKong, Japan, Line, Meta, Microsoft, Netflix, PayPal, Patreon, PikPak, Proxy, Reddit, RoundRobin, Server, Singapore, Spotify, Stack, Static, Steam, Taiwan, Telegram, TikTok, Twitter, WorldMap, YouTube`
+`AdBlock, Airport, America, Apple, Auto, Available, Bitcoin, Bypass, OpenAI, China, EHentai, Emby, Fcm, GitHub, Global, Google, Home, HongKong, Japan, Korea, Line, Meta, Microsoft, Netflix, PayPal, Patreon, PikPak, Proxy, Reddit, RoundRobin, Server, Singapore, Spotify, Stack, Static, Steam, Taiwan, Telegram, TikTok, Twitter, WorldMap, YouTube`
 
 每个文件里都已烘焙好 `translate(tx ty) scale(s)`，需要复现规则时直接读该文件的 `transform` 即可。
