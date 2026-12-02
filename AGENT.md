@@ -26,7 +26,7 @@
 | 引用格式                         | `https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/<Name>.svg`；**JS 脚本里前缀已提为 `iconBaseUrl`**，写成 `` `${iconBaseUrl}<Name>.svg` ``；YAML 不支持变量，仍写全量                                         |
 | 引用位置                         | `Script/mihomoScript.js`（43）、`Script/Script.js`（24）、`Config/mihomoConfig.yaml`（36）、`Config/mihomoConfigLite.yaml`（18）（共 121 处）                                                                                |
 | 规则集引用                       | 脚本里已提为 `const ruleSetBaseUrl`（`…/gh/appshubcc/bett-rules@meta/geo/`），写成 `` `${ruleSetBaseUrl}geosite/<name>.mrs` ``；`path-in-bundle` 是包内本地路径，与之无关；当前所有规则集都走这个前缀，无第三方全量 URL 例外 |
-| 回归测试                         | `node Test/run-tests.js`（改过脚本必跑，当前 194 项；含 ES2026 语法检查与 QuickJS 实跑 `main()`）                                                                                                                            |
+| 回归测试                         | `node Test/run-tests.js`（改过脚本必跑，当前 208 项；含 ES2026 语法检查与 QuickJS 实跑 `main()`）                                                                                                                            |
 
 ---
 
@@ -835,6 +835,7 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 - 与参考图比：`Icons/png/<Name>.png` 同尺寸渲染后逐像素/逐行比色。
 - 铺满复核：新文件渲染后测可见盒，**最长边应正好 100%（1024）**，另一方向按比例、居中。
 - 改过脚本/配置：`node Test/run-tests.js` 必须全绿。
+- 代码格式必须满足仓库要求：按根目录 `.prettierrc.json`（2 空格、单引号、行宽 120、尾逗号 `all`、LF）排版，别提交与它不符的代码。
 - 收尾：删掉所有临时脚本/校验页/中间产物（用户明确要求过），`Test/` 只应保留 `lib/ node_modules/ suites/ package.json package-lock.json README.md run-tests.js`。
 
 ---

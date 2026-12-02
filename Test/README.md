@@ -56,13 +56,14 @@ npm --prefix Test install
 - 节点过滤（DIRECT/REJECT/rematch/信息节点）、标准化补国旗、dialer-proxy 修复
 - 节点名含零宽字符（`invisibleCharsSubscription`）：地区识别、信息节点过滤、倍率判断均不受影响；且节点名**不被改写**（不可见字符原样保留，只额外补国旗），dialer-proxy 引用照常同步
 - GLOBAL 策略组聚合所有策略组
-- DNS 与 hosts（`default-nameserver` 与 `proxy-server-nameserver` 分别使用固定公共 DNS；私有 DNS 按 `proxy-server-nameserver` 是否存在取源、逐域补齐写入节点域名 policy（仅补齐缺少专属策略的节点域名，已有策略优先保留；hosts 改写后的目标域名、被丢弃条目对应的节点域名不补）、公共 DNS 过滤（含 `127.0.0.1` 或 `listen` 值的 DNS 视为本地监听地址，按公共 DNS 一并过滤）；节点域名 policy/fake-ip-filter 保留（节点域名仅取映射后的 server 且排除 IP 类型）、包含 `doh.pub` 在内的默认 hosts 映射，以及 hosts 映射改写 server）
-  - 按 `proxy-server-nameserver` 是否存在分两种情况（缺失、空串、空白串、只含空值统一按「不存在」处理），DNS 与策略字段成对取用：
-    - **不存在**：**无条件**按 hosts 改写；私有 DNS 取自 `nameserver`，节点域名策略取自 `nameserver-policy`
-    - **存在**（字符串 / 数组写法等价）：有且仅有一个条目且指向本地监听（含非空 `listen` 值，或指向回环 `127.0.0.1`，`127.0.0.1` 的判定与 `listen` 是否配置无关）、或 `proxy-server-nameserver-policy` 中**存在**「仅一条 DNS 且指向本地监听」的节点域名条目（不要求全部条目满足）时**全量改写**；私有 DNS 取自 `proxy-server-nameserver`，节点域名策略取自 `proxy-server-nameserver-policy`
-    - 另一种情况的字段不参与：存在时忽略 `nameserver` 的私有 DNS 与 `nameserver-policy`，不存在时忽略 `proxy-server-nameserver-policy`；存在但未命中任何触发条件时不改写，此时 policy 条目（含指向远程 DoH 的）原样输出
-  - 指向本地监听（`127.0.0.1` 或 `listen` 值）且仅一条 DNS 的节点域名 policy 条目（如 `udp://127.0.0.1:7874`）在新配置中无对应监听，`listen` 缺失时同样丢弃；该条目被丢弃即表示其节点域名已由 hosts 改写，原域名不再分配私有 DNS（改写目标域名同样不补）
-  - 节点域名 policy/fake-ip-filter 一律按改写后的 server 匹配：改写为 IP 的域名不保留；改写后原域名的策略本就不生效，不做「原域名 → 目标域名」的迁移
+- DNS 与 hosts（`default-nameserver` 与 `proxy-server-nameserver` 分别使用固定公共 DNS；私有 DNS 取自 `nameserver` 与 `proxy-server-nameserver` 的并集，剔除公共 DNS 与指向本地监听的地址后剥离 `#` 后缀；节点域名策略合并 `nameserver-policy` 与 `proxy-server-nameserver-policy`（同名键后者覆盖）；公共 DNS 过滤按 host 判定：IP 归一化后精确比对、域名只匹配 host 关键字，路径/查询串中的关键字不参与；指向本地监听的 DNS（判定规则见下）一并过滤）
+  - hosts 改写条件（满足任意一个即可）：
+    - `proxy-server-nameserver` **不存在**（缺失、空数组、空串、空白串、只含空值统一按「不存在」处理）→ **无条件**按 hosts 改写
+    - `proxy-server-nameserver` **仅有一个条目**且该条目指向本地监听 → 全量改写。本地监听判定：`listen` 必须写成 `host:port`（未写端口一律不判定）；DNS 端口需与 `listen` 一致（DNS 未写端口按 53，不按协议区分）；host 相同，或 DNS 为回环地址且 `listen` 为通配（`0.0.0.0` / `::`）或回环地址
+    - **节点域名**的 `nameserver-policy` / `proxy-server-nameserver-policy` 条目**仅有 1 条 DNS** 且指向本地监听 → 全量改写
+    - 其余情况不改写；私有 DNS 始终取自 `nameserver` ∪ `proxy-server-nameserver`（指向本地监听的地址会被剔除）
+  - 补齐策略：逐域补齐——仅对**未被已有策略覆盖**的节点域名写入私有 DNS（精确、`+.`、`.`、`*` 形式的策略都算已覆盖）；补齐后若策略条目数正好等于节点域名数（键全是节点域名），再按后缀压缩（同后缀 ≥2 条且 DNS 相同 → `+.` 规则），否则原样输出
+  - 节点域名 policy/fake-ip-filter 一律按改写后的 server 匹配：改写为 IP 的域名不保留；policy 条目中只要含有指向本地监听的 DNS，整条丢弃（其域名随后按补齐规则处理）
 - 配置选项开关（过滤高倍率 / 自动选择组 / 隐藏手动组 / 生成高低倍率组 / 生成家宽节点组 / 分流组添加所有节点 / QUIC 屏蔽 / 关闭分流组）
 - 家宽节点：生成“家宽节点”组（含 Home 图标），地区家宽节点同时归地区组，无地区关键词的家宽节点入“其他节点”组；`生成家宽节点组=false` 时不再生成该组，节点仍按地区 / 其他节点归类
 - 自定义节点：未配置时不生成自定义节点组；配置后生成自定义节点组（链式代理启用时名“链式落地”，否则“自建节点”）、重名加“自建-”前缀、不参与 hosts 改写与 DNS 域名处理、默认代理/GLOBAL/手动选择包含自定义节点

@@ -185,7 +185,8 @@ function hostsMappedSubscription() {
 /**
  * 节点域名由本地 listen 监听解析的场景：proxy-server-nameserver 非空（公共 DNS），
  * 但 proxy-server-nameserver-policy 中的节点域名条目均指向本地 listen。
- * 期望：仍触发 hosts 改写；指向本地 listen 的 policy 条目在提取时被丢弃。
+ * 期望：命中改写条件 3（policy 条目仅 1 条 DNS 且指向本地监听）→ 触发全量改写；
+ * 指向本地 listen 的 policy 条目整条丢弃，无私有 DNS 可补时 policy 整体不输出。
  */
 function localListenPolicySubscription() {
   return {
@@ -198,7 +199,7 @@ function localListenPolicySubscription() {
         'sg.example.com': 'udp://127.0.0.1:7874',
         // 单元素数组写法（长度仍为 1）
         'jp.example.com': ['udp://127.0.0.1:7874'],
-        // 无 hosts 映射的节点域名，用于验证条目被丢弃
+        // 无 hosts 映射的节点域名：条目同样被丢弃，改写后无私有 DNS 可补
         'hk.example.com': 'udp://127.0.0.1:7874',
       },
       'fake-ip-filter': ['sg.example.com', 'jp.example.com', '+.cdn-example.com'],
@@ -212,7 +213,7 @@ function localListenPolicySubscription() {
       { name: '🇸🇬 新加坡 01', type: 'ss', server: 'sg.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x' },
       { name: '🇯🇵 日本 01', type: 'ss', server: 'jp.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x' },
       { name: '🇭🇰 香港 01', type: 'ss', server: 'hk.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x' },
-      // 不在 proxy-server-nameserver-policy 中：仅命中条件 4 时不应被改写
+      // 不在 proxy-server-nameserver-policy 中：policy 不参与改写判定
       { name: '🇺🇸 美国 01', type: 'ss', server: 'us.example.com', port: 443, cipher: 'aes-256-gcm', password: 'x' },
     ],
   };
@@ -221,7 +222,8 @@ function localListenPolicySubscription() {
 /**
  * 私有节点域名 + hosts 映射场景（取自真实订阅）：
  * 节点域名经 proxy-server-nameserver-policy 指向本地 listen 监听，hosts 把节点域名映射为
- * 国内 CDN 域名或固定 IP；`US-FREE` 不在 policy 中，用于验证条件 4 命中后为全量改写。
+ * 国内 CDN 域名或固定 IP；proxy-server-nameserver 为公共 DNS，改写由条件 3（policy 条目指向
+ * 本地 listen）触发，改写后原域名不再命中节点域名，策略整体不输出。
  */
 function nowhereBackendSubscription() {
   return {
