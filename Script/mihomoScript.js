@@ -34,6 +34,7 @@ const ruleOptionsEnable = {
   Steam: true, // Steam游戏平台
   TikTok: true, // TikTok视频平台
   Twitter: true, // Twitter社交平台
+  Reddit: true, // Reddit论坛
   Meta: true, // Meta服务
   Line: true, // Line通讯软件
   Netflix: true, // Netflix视频平台
@@ -605,6 +606,20 @@ const serviceConfigs = [
     icon: `${iconBaseUrl}Twitter.svg`,
     rules: ['RULE-SET,twitter,Twitter'],
     ipRules: ['RULE-SET,twitter_ip,Twitter'],
+  },
+  {
+    name: 'Reddit',
+    baseOption: selectBaseOption,
+    providers: {
+      reddit: {
+        ...ruleProviderCommonDomain,
+        url: `${ruleSetBaseUrl}geosite/reddit.mrs`,
+        path: './ruleset/reddit.mrs',
+        'path-in-bundle': 'geo/geosite/reddit.mrs',
+      },
+    },
+    icon: `${iconBaseUrl}Reddit.svg`,
+    rules: ['RULE-SET,reddit,Reddit'],
   },
   {
     name: 'Meta',
