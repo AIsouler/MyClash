@@ -1901,7 +1901,7 @@ function canonicalIp(ip) {
   const parts = groups.map((group) => parseInt(group, 16).toString(16));
   let bestStart = -1;
   let bestLength = 1;
-  for (let i = 0; i < 8; ) {
+  for (let i = 0; i < 8;) {
     if (parts[i] !== '0') {
       i++;
       continue;

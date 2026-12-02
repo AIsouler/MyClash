@@ -9,7 +9,7 @@
 ```bash
 node Test/run-tests.js
 # 或
-npm --prefix Test test
+pnpm test
 ```
 
 仅需要 Node.js（espree 11 要求 ^20.19 / ^22.13 / ≥24）。
@@ -24,16 +24,16 @@ node Test/run-tests.js --quickjs  # 仅 QuickJS 引擎验证
 
 ### 兼容性验证（可选依赖）
 
-`run-tests.js` 会自动执行两项兼容性验证，分别依赖两个 npm 包，首次使用前安装：
+`run-tests.js` 会自动执行两项兼容性验证，分别依赖两个第三方包。`Test/` 是仓库 pnpm workspace 的成员，在**仓库根目录**装一次依赖即可：
 
 ```bash
-npm --prefix Test install
+pnpm install
 ```
 
 - **ES2026 兼容性检查**：用 `espree` 以 `ecmaVersion: 2026` 解析脚本（任何 ES2027+ 语法都会报错），并静态扫描是否使用了 ES2027+ 的内置 API。
-  单独运行：`npm --prefix Test run test:es2026`（等价于 `node Test/run-tests.js --es2026`）
+  单独运行：`pnpm --dir Test run test:es2026`（等价于 `node Test/run-tests.js --es2026`）
 - **QuickJS 引擎验证**：用真实 QuickJS 引擎加载脚本并调用 `main()`。
-  单独运行：`npm --prefix Test run test:quickjs`（等价于 `node Test/run-tests.js --quickjs`）
+  单独运行：`pnpm --dir Test run test:quickjs`（等价于 `node Test/run-tests.js --quickjs`）
 
 任一依赖未安装时，对应部分会自动跳过（不影响其余测试结果）。
 
@@ -74,7 +74,7 @@ npm --prefix Test install
 
 ```text
 Test/
-├── package.json            # npm test / test:es2026 / test:quickjs 脚本
+├── package.json            # test / test:es2026 / test:quickjs 脚本
 ├── run-tests.js            # 唯一入口：Node 测试 + ES2026 检查 + QuickJS 验证（支持 --node/--es2026/--quickjs 筛选）
 ├── README.md
 ├── lib/

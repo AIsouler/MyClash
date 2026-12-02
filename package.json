@@ -1,0 +1,15 @@
+{
+  "name": "myclash",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MyClash 覆写脚本与配置文件（mihomo / Concord）",
+  "packageManager": "pnpm@11.20.0",
+  "scripts": {
+    "format": "prettier --write \"**/*.{js,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{js,yml,yaml}\"",
+    "test": "node Test/run-tests.js"
+  },
+  "devDependencies": {
+    "prettier": "3.10.1"
+  }
+}

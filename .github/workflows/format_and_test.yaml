@@ -9,6 +9,10 @@ on:
       - '**/*.yaml'
       - '**/*.yml'
       - '.prettierrc*'
+      - '.prettierignore'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
   pull_request:
     paths:
       - 'Script/*'
@@ -16,6 +20,10 @@ on:
       - '**/*.yaml'
       - '**/*.yml'
       - '.prettierrc*'
+      - '.prettierignore'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
   workflow_dispatch:
 
 concurrency:
@@ -34,17 +42,21 @@ jobs:
       - name: checkout code
         uses: actions/checkout@v6
 
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+
       - name: setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: '24'
+          cache: 'pnpm'
 
-      - name: install tools
-        run: npm install -g prettier
+      - name: install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: format files
         run: |
-          git ls-files -z '*.js' '*.yml' '*.yaml' | xargs -0 -r prettier --write
+          git ls-files -z '*.js' '*.yml' '*.yaml' | xargs -0 -r ./node_modules/.bin/prettier --write
 
       - name: commit and push changes
         run: |
@@ -73,13 +85,17 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           fetch-depth: 0
 
+      - name: setup pnpm
+        uses: pnpm/action-setup@v4
+
       - name: setup Node.js
         uses: actions/setup-node@v6
         with:
           node-version: '24'
+          cache: 'pnpm'
 
       - name: install dependencies
-        run: npm --prefix Test install
+        run: pnpm install --frozen-lockfile
 
       - name: run tests
-        run: node Test/run-tests.js
+        run: pnpm test
