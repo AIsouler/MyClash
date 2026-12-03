@@ -10,25 +10,39 @@ const { withOptions } = require('../lib/options');
 function runUnitTests(h, api) {
   h.section('单元测试 · matchDomainPattern（域名规则匹配）');
   const d = new Set(['example.com', 'sub.example.com', 'a.b.example.com', 'other.org']);
-  h.test('精确匹配命中', () => h.assert(api.matchDomainPattern('example.com', d)));
-  h.test('精确匹配未命中', () => h.assert(!api.matchDomainPattern('nothere.com', d)));
-  h.test('精确匹配大小写不敏感', () => h.assert(api.matchDomainPattern('EXAMPLE.COM', new Set(['example.com']))));
-  h.test('+.前缀匹配自身及子域', () => h.assert(api.matchDomainPattern('+.example.com', d)));
-  h.test('+.前缀未命中', () => h.assert(!api.matchDomainPattern('+.nonexist.com', d)));
-  h.test('.前缀匹配子域', () => h.assert(api.matchDomainPattern('.example.com', d)));
-  h.test('.前缀不匹配自身', () => h.assert(!api.matchDomainPattern('.other.org', d)));
-  h.test('*.通配同层级匹配', () => h.assert(api.matchDomainPattern('*.example.com', d)));
-  h.test('*.通配跨层级不匹配', () => h.assert(!api.matchDomainPattern('*.example.com', new Set(['a.b.example.com']))));
-  h.test('中间通配符匹配', () => h.assert(api.matchDomainPattern('a.*.com', new Set(['a.b.com', 'a.example.com']))));
+  h.test('域名规则匹配：精确/前缀/通配与大小写', () => {
+    const cases = [
+      { pattern: 'example.com', expected: true },
+      { pattern: 'nothere.com', expected: false },
+      { pattern: 'EXAMPLE.COM', domains: new Set(['example.com']), expected: true },
+      { pattern: '+.example.com', expected: true },
+      { pattern: '+.nonexist.com', expected: false },
+      { pattern: '.example.com', expected: true },
+      { pattern: '.other.org', expected: false },
+      { pattern: '*.example.com', expected: true },
+      { pattern: '*.example.com', domains: new Set(['a.b.example.com']), expected: false },
+      { pattern: 'a.*.com', domains: new Set(['a.b.com', 'a.example.com']), expected: true },
+    ];
+    for (const c of cases) {
+      h.assertEqual(api.matchDomainPattern(c.pattern, c.domains || d), c.expected, `${c.pattern} 匹配结果`);
+    }
+  });
 
   h.section('单元测试 · getMatchedRegions（地区匹配）');
   const matched = (name) => api.getMatchedRegions(name).map((r) => r.name);
-  h.test('🇭🇰 香港 01 → 香港', () => h.assert(matched('🇭🇰 香港 01').includes('香港')));
-  h.test('hongkong-03 → 香港', () => h.assert(matched('hongkong-03').includes('香港')));
-  h.test('JAPAN-02 → 日本', () => h.assert(matched('JAPAN-02').includes('日本')));
-  h.test('US-LosAngeles-02 → 美国', () => h.assert(matched('US-LosAngeles-02').includes('美国')));
-  h.test('SG 01 | 新加坡 → 新加坡', () => h.assert(matched('SG 01 | 新加坡').includes('新加坡')));
-  h.test('🇹🇼 台湾 01 → 台湾', () => h.assert(matched('🇹🇼 台湾 01').includes('台湾')));
+  h.test('地区关键词识别：香港/日本/美国/新加坡/台湾', () => {
+    const cases = [
+      ['🇭🇰 香港 01', '香港'],
+      ['hongkong-03', '香港'],
+      ['JAPAN-02', '日本'],
+      ['US-LosAngeles-02', '美国'],
+      ['SG 01 | 新加坡', '新加坡'],
+      ['🇹🇼 台湾 01', '台湾'],
+    ];
+    for (const [name, region] of cases) {
+      h.assert(matched(name).includes(region), `${name} 应识别为 ${region}`);
+    }
+  });
   h.test('日本 0.3x 流量 → 低倍率节点 + 日本', () => {
     const n = matched('日本 0.3x 流量');
     h.assert(n.includes('低倍率节点'));

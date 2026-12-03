@@ -252,38 +252,68 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     h.assert(f2.includes('+.example-apt.com'), '节点 hosts 映射目标域名对应的条目应保留');
     h.assert(!f2.includes('+.unrelated-filter.com'), '与节点无关的条目应被过滤');
   });
-  h.test('hosts 改写触发条件不满足时跳过改写', () => {
-    const find = (cfg) => api.main(cfg).proxies.find((x) => x.name === '🇭🇰 香港 01 | 中转');
-    // proxy-server-nameserver 长度不为 1（含多个 DNS，其中一个包含 listen 端口）→ 不触发
-    let cfg = fx.typicalSubscription();
-    cfg.dns['proxy-server-nameserver'] = ['8.8.8.8', '198.18.0.1:53'];
-    h.assertEqual(find(cfg).server, 'hk1.example.com', 'proxy-server-nameserver 长度不为 1 时不应改写');
-    // 长度为 1 但不含 listen 端口（:端口）→ 不触发
-    cfg = fx.typicalSubscription();
-    cfg.dns['proxy-server-nameserver'] = ['8.8.8.8'];
-    h.assertEqual(find(cfg).server, 'hk1.example.com', '未命中触发条件时不应改写');
-    // 新写法：proxy-server-nameserver 不含 127.0.0.1 → 不触发
-    cfg = fx.typicalSubscription();
-    cfg.dns.listen = '0.0.0.0:7874';
-    cfg.dns['proxy-server-nameserver'] = ['udp://1.2.3.4:7874'];
-    h.assertEqual(find(cfg).server, 'hk1.example.com', 'proxy-server-nameserver 不含 127.0.0.1 时不应改写');
-    // 指向回环 127.0.0.1，但端口与 listen（198.18.0.1:53）不一致 → 不触发
-    cfg = fx.typicalSubscription();
-    cfg.dns['proxy-server-nameserver'] = ['udp://127.0.0.1:7874'];
-    h.assertEqual(find(cfg).server, 'hk1.example.com', '端口与 listen 不一致时不应改写');
-    // listen 为通配地址且端口一致 → 回环 DNS 视为本地监听，触发改写
-    cfg = fx.typicalSubscription();
-    cfg.dns.listen = '0.0.0.0:7874';
-    cfg.dns['proxy-server-nameserver'] = ['udp://127.0.0.1:7874'];
-    h.assertEqual(find(cfg).server, '10.0.0.1', 'listen 为通配地址且端口一致时应改写');
-    // listen 缺失或为空字符串 → 不触发，且空串不当作私有 DNS 保留
+  h.test('本地监听判定：hosts 改写触发条件与 host/端口匹配', () => {
+    const serverOf = (cfg) => api.main(cfg).proxies.find((x) => x.name === '🇭🇰 香港 01 | 中转').server;
+    const cases = [
+      { name: 'proxy-server-nameserver 长度不为 1', pns: ['8.8.8.8', '198.18.0.1:53'], expected: 'hk1.example.com' },
+      { name: '单条但不含端口', pns: ['8.8.8.8'], expected: 'hk1.example.com' },
+      { name: '非本地监听地址', listen: '0.0.0.0:7874', pns: ['udp://1.2.3.4:7874'], expected: 'hk1.example.com' },
+      { name: '回环 DNS 端口与 listen 不一致', pns: ['udp://127.0.0.1:7874'], expected: 'hk1.example.com' },
+      {
+        name: '通配 listen 但回环 DNS 端口不一致',
+        listen: '0.0.0.0:7874',
+        pns: ['udp://127.0.0.1:5353'],
+        expected: 'hk1.example.com',
+      },
+      { name: '通配 listen + 同端口回环', listen: '0.0.0.0:7874', pns: ['udp://127.0.0.1:7874'], expected: '10.0.0.1' },
+      {
+        name: '回环 listen + 同端口回环',
+        listen: '127.0.0.1:7874',
+        pns: ['udp://127.0.0.1:7874'],
+        expected: '10.0.0.1',
+      },
+      { name: 'listen 未写端口', listen: '127.0.0.1', pns: ['udp://127.0.0.1:7874'], expected: 'hk1.example.com' },
+      {
+        name: 'listen 无端口且 DNS host 相似',
+        listen: '10.0.0.1',
+        pns: ['udp://110.0.0.1:53'],
+        expected: 'hk1.example.com',
+      },
+      {
+        name: 'listen 与 DNS host/端口一致',
+        listen: '10.0.0.1:7874',
+        pns: ['udp://10.0.0.1:7874'],
+        expected: '10.0.0.1',
+      },
+      {
+        name: '同 host 但端口不一致',
+        listen: '10.0.0.1:7874',
+        pns: ['udp://10.0.0.1:5353'],
+        expected: 'hk1.example.com',
+      },
+      {
+        name: '回环 DNS 与 listen host 不一致',
+        listen: '10.0.0.1:7874',
+        pns: ['udp://127.0.0.1:7874'],
+        expected: 'hk1.example.com',
+      },
+      { name: 'listen 缺失', listen: undefined, expected: 'hk1.example.com' },
+      { name: 'listen 为空串', listen: '', expected: 'hk1.example.com' },
+    ];
+    for (const c of cases) {
+      const cfg = fx.typicalSubscription();
+      if ('listen' in c) {
+        if (c.listen === undefined) delete cfg.dns.listen;
+        else cfg.dns.listen = c.listen;
+      }
+      if (c.pns) cfg.dns['proxy-server-nameserver'] = c.pns;
+      h.assertEqual(serverOf(cfg), c.expected, c.name);
+    }
     for (const listen of [undefined, '']) {
-      cfg = fx.typicalSubscription();
+      const cfg = fx.typicalSubscription();
       if (listen === undefined) delete cfg.dns.listen;
       else cfg.dns.listen = listen;
       const out = api.main(cfg);
-      h.assertEqual(find(cfg).server, 'hk1.example.com', 'listen 缺失/为空时不应改写');
-      // 空串不会被当作私有 DNS 写入 policy
       h.assert(
         Object.values(out.dns['proxy-server-nameserver-policy']).every((v) => v !== ''),
         '不应将空串当作私有 DNS 保留',
@@ -316,33 +346,6 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       '不应把空值写入节点域名 policy',
     );
   });
-  h.test('proxy-server-nameserver 指向回环地址时按 listen 端口判定', () => {
-    const find = (cfg) => api.main(cfg).proxies.find((x) => x.name === '🇭🇰 香港 01 | 中转');
-
-    // listen 为通配地址、端口一致 → 回环 DNS 视为本地监听，触发改写
-    let cfg = fx.typicalSubscription();
-    cfg.dns.listen = '0.0.0.0:7874';
-    cfg.dns['proxy-server-nameserver'] = ['udp://127.0.0.1:7874'];
-    h.assertEqual(find(cfg).server, '10.0.0.1', '通配 listen + 同端口时应改写');
-
-    // listen 为回环地址、端口一致 → 同样视为本地监听
-    cfg = fx.typicalSubscription();
-    cfg.dns.listen = '127.0.0.1:7874';
-    cfg.dns['proxy-server-nameserver'] = ['udp://127.0.0.1:7874'];
-    h.assertEqual(find(cfg).server, '10.0.0.1', '回环 listen + 同端口时应改写');
-
-    // 端口不一致 → 不视为本地监听（端口参与比较）
-    cfg = fx.typicalSubscription();
-    cfg.dns.listen = '0.0.0.0:7874';
-    cfg.dns['proxy-server-nameserver'] = ['udp://127.0.0.1:5353'];
-    h.assertEqual(find(cfg).server, 'hk1.example.com', '端口不一致时不应改写');
-
-    // listen 未写端口 → 不做本地监听判定
-    cfg = fx.typicalSubscription();
-    cfg.dns.listen = '127.0.0.1';
-    cfg.dns['proxy-server-nameserver'] = ['udp://127.0.0.1:7874'];
-    h.assertEqual(find(cfg).server, 'hk1.example.com', 'listen 未写端口时不应改写');
-  });
   h.test('policy 单条指向本地监听时触发改写，策略按改写后的节点域名过滤', () => {
     const out = api.main(fx.localListenPolicySubscription());
     const byName = (name) => out.proxies.find((x) => x.name === name);
@@ -359,6 +362,19 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     const f = out.dns['fake-ip-filter'];
     h.assert(f.includes('+.cdn-example.com'), '改写目标域名对应的条目应保留');
     h.assert(!f.includes('sg.example.com'), '已改写的原节点域名条目应被过滤');
+
+    // 真实订阅同样验证：policy 单条指向本地监听时全量改写且策略无残留
+    const real = api.main(fx.nowhereBackendSubscription());
+    const realServerOf = (name) => real.proxies.find((p) => p.name === name).server;
+    h.assertEqual(realServerOf('🇸🇬 SG-FAKE'), 'aws-sg-apccd.domestic.nowhere-backend.xyz', '真实订阅：映射为域名');
+    h.assertEqual(realServerOf('🇯🇵 JP-FAKE'), 'cdn-jp-hccc.domestic.nowhere-backend.xyz', '真实订阅：映射为域名');
+    h.assertEqual(realServerOf('🇭🇰 HK-SAKURA'), '152.175.13.8', '真实订阅：映射为 IP');
+    h.assertEqual(
+      realServerOf('🇺🇸 US-FREE'),
+      'us-cdn.domestic.nowhere-backend.xyz',
+      '真实订阅：policy 未覆盖的节点同样改写',
+    );
+    h.assert(!('proxy-server-nameserver-policy' in real.dns), '真实订阅：策略无残留');
   });
   h.test('「.」「*」形式的策略同样算作已覆盖，不再重复补齐', () => {
     // .example.com 覆盖全部子域 → b/c/d 不再补私有 DNS
@@ -380,16 +396,6 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     h.assertDeep(api.main(cfg).dns['proxy-server-nameserver-policy'], {
       '*.example.com': 'https://other-dns.com/dns-query',
     });
-  });
-  h.test('真实订阅：policy 单条指向本地监听时按 hosts 全量改写，策略无残留', () => {
-    const out = api.main(fx.nowhereBackendSubscription());
-    const serverOf = (name) => out.proxies.find((p) => p.name === name).server;
-    h.assertEqual(serverOf('🇸🇬 SG-FAKE'), 'aws-sg-apccd.domestic.nowhere-backend.xyz', '映射为域名');
-    h.assertEqual(serverOf('🇯🇵 JP-FAKE'), 'cdn-jp-hccc.domestic.nowhere-backend.xyz', '映射为域名');
-    h.assertEqual(serverOf('🇭🇰 HK-SAKURA'), '152.175.13.8', '映射为 IP');
-    h.assertEqual(serverOf('🇺🇸 US-FREE'), 'us-cdn.domestic.nowhere-backend.xyz', 'policy 未覆盖的节点同样改写（全量）');
-    // 原域名全部被改写成新域名/IP，指向本地监听的条目不再命中节点域名 → 不输出
-    h.assert(!('proxy-server-nameserver-policy' in out.dns), '策略无残留');
   });
   h.test('私有 DNS 仅为未被策略覆盖的节点域名补齐', () => {
     const privateDns = ['https://ns-private.example.com/dns-query'];
@@ -482,33 +488,6 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       JSON.stringify(out.dns['proxy-server-nameserver-policy'] || {}).includes('127.0.0.1'),
       'policy 条目按原样保留，不再丢弃',
     );
-  });
-  h.test('本地监听判定按 host + 端口：相似 IP 与不同端口不再误判', () => {
-    const find = (cfg) => api.main(cfg).proxies.find((x) => x.name === '🇭🇰 香港 01 | 中转');
-
-    // listen 无端口，DNS 为相似但不同的 IP（110.0.0.1）→ 不视为本地监听（旧实现按子串包含会误判为命中）
-    let cfg = fx.typicalSubscription();
-    cfg.dns.listen = '10.0.0.1';
-    cfg.dns['proxy-server-nameserver'] = ['udp://110.0.0.1:53'];
-    h.assertEqual(find(cfg).server, 'hk1.example.com', 'host 不一致时不应视为本地监听');
-
-    // host 一致但端口不一致 → 不视为本地监听
-    cfg = fx.typicalSubscription();
-    cfg.dns.listen = '10.0.0.1:7874';
-    cfg.dns['proxy-server-nameserver'] = ['udp://10.0.0.1:5353'];
-    h.assertEqual(find(cfg).server, 'hk1.example.com', '端口不一致时不应视为本地监听');
-
-    // host 与端口都一致 → 视为本地监听，触发 hosts 改写
-    cfg = fx.typicalSubscription();
-    cfg.dns.listen = '10.0.0.1:7874';
-    cfg.dns['proxy-server-nameserver'] = ['udp://10.0.0.1:7874'];
-    h.assertEqual(find(cfg).server, '10.0.0.1', 'host 与端口一致时应触发改写');
-
-    // 回环地址也要与 listen 的 host 一致（或 listen 为通配/回环）且端口一致
-    cfg = fx.typicalSubscription();
-    cfg.dns.listen = '10.0.0.1:7874';
-    cfg.dns['proxy-server-nameserver'] = ['udp://127.0.0.1:7874'];
-    h.assertEqual(find(cfg).server, 'hk1.example.com', '回环地址与 listen host 不一致时不应视为本地监听');
   });
   h.test('公共 DNS 判定按 host：路径/查询串中的关键字不误伤，IPv6 展开写法可识别', () => {
     const cfg = fx.minimalSubscription();
@@ -634,13 +613,21 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       h.assertEqual(groupByName(out['proxy-groups'], '香港').hidden, true);
     }),
   );
-  h.test('关闭单个地区组 → 该组与其自动选择组都不生成，其余不受影响', () =>
+  h.test('地区组开关：五个地区均可独立关闭，且节点引用同步更新', () => {
+    for (const region of ['香港', '日本', '美国', '新加坡', '台湾']) {
+      withOptions(api, { [region]: false }, () => {
+        const out = api.main(fx.typicalSubscription());
+        const names = out['proxy-groups'].map((g) => g.name);
+        h.assert(!names.includes(region), `关闭 ${region} 后不应生成该组`);
+        h.assert(!names.includes(`${region}-自动选择`), `关闭 ${region} 后自动选择组也不应生成`);
+      });
+    }
     withOptions(api, { 香港: false }, () => {
       const out = api.main(fx.typicalSubscription());
-      const names = out['proxy-groups'].map((g) => g.name);
-      h.assert(!names.includes('香港'), '不应生成被关闭的地区组');
-      h.assert(!names.includes('香港-自动选择'), '被关闭地区的自动选择组也不应生成');
-      h.assert(names.includes('日本'), '其他地区组不受影响');
+      h.assert(
+        out['proxy-groups'].some((g) => g.name === '日本'),
+        '其他地区组不受影响',
+      );
       h.assert(!groupByName(out['proxy-groups'], 'GLOBAL').proxies.includes('香港'), 'GLOBAL 不应包含被关闭的地区组');
       h.assert(
         !groupByName(out['proxy-groups'], '默认代理').proxies.includes('香港'),
@@ -659,29 +646,21 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
         !groupByName(out['proxy-groups'], '其他节点').proxies.some((name) => name.includes('日本')),
         '仍开启地区的节点不应进入其他节点',
       );
-    }),
-  );
-  h.test('五个地区开关与地区组名一一对应', () => {
-    for (const region of ['香港', '日本', '美国', '新加坡', '台湾']) {
-      withOptions(api, { [region]: false }, () => {
-        const out = api.main(fx.typicalSubscription());
-        h.assert(!groupByName(out['proxy-groups'], region), `关闭 ${region} 后不应生成该组`);
-      });
-    }
+    });
   });
-  h.test('Bettbox 注册：地区组进第一页，其他节点与倍率/家宽不注册', () => {
+  h.test('地区选项顺序：Bettbox 第一页注册与 ruleOptionsEnable 键顺序', () => {
     const opts = api.Compatible_With_Bettbox.policyGroupOptions;
-    for (const region of ['香港', '日本', '美国', '新加坡', '台湾']) {
+    const regions = ['香港', '日本', '美国', '新加坡', '台湾'];
+    for (const region of regions) {
       h.assert(opts.includes(region), `${region} 应注册到 Bettbox 第一页`);
     }
     h.assert(!opts.includes('其他节点'), '其他节点不应注册开关');
     for (const name of ['低倍率节点', '高倍率节点', '家宽节点']) {
       h.assert(!opts.includes(name), `${name} 不应注册到第一页`);
     }
-    const firstRegion = Math.min(...['香港', '日本', '美国', '新加坡', '台湾'].map((name) => opts.indexOf(name)));
+    const firstRegion = Math.min(...regions.map((name) => opts.indexOf(name)));
     h.assert(firstRegion > opts.indexOf('AdBlock'), '地区组应排在分流组之后');
-  });
-  h.test('地区开关位置：分流开关之后、非分流开关之前', () => {
+
     const keys = Object.keys(api.ruleOptionsEnable);
     const idx = (name) => keys.indexOf(name);
     h.assert(idx('香港') > idx('AdBlock'), '地区开关应排在分流开关之后');

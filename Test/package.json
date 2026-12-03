@@ -5,11 +5,9 @@
     "description": "MyClash 覆写脚本（Script/Script.js 与 Script/mihomoScript.js）的测试套件",
     "scripts": {
         "test": "node run-tests.js",
-        "test:quickjs": "node run-tests.js --quickjs",
-        "test:es2026": "node run-tests.js --es2026"
+        "test:quickjs": "node run-tests.js --quickjs"
     },
     "devDependencies": {
-        "espree": "^11.2.0",
         "quickjs-emscripten": "^0.32.0"
     }
 }
