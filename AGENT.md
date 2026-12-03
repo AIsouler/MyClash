@@ -12,6 +12,7 @@
 | 图标边缘 / 接缝有瑕疵     | §5 共性瑕疵的审查与规整方法         |
 | 动某个具体文件之前        | §4 逐文件处置记录（含"勿回退"清单） |
 | 同步命名 / URL / 引用     | §6 命名与引用                       |
+| 改策略组 / Bettbox 显示   | §10 Bettbox 图形化界面约定          |
 | 校验与收尾                | §7 校验方法、§8 环境与踩坑          |
 
 ---
@@ -856,3 +857,13 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 `AdBlock, Airport, America, Apple, Auto, Available, Bitcoin, Bypass, OpenAI, China, EHentai, Emby, Fcm, GitHub, Global, Google, Home, HongKong, Japan, Korea, Line, Meta, Microsoft, Netflix, PayPal, Patreon, PikPak, Proxy, Reddit, RoundRobin, Server, Singapore, Spotify, Stack, Static, Steam, Taiwan, Telegram, TikTok, Twitter, WorldMap, YouTube`
 
 每个文件里都已烘焙好 `translate(tx ty) scale(s)`，需要复现规则时直接读该文件的 `transform` 即可。
+
+---
+
+## 10. Bettbox 图形化界面约定（策略组图标与页面层级）
+
+2026-12-03 用户明确纠正，判「死代码」时**不能只做 JS 引用搜索**：`serviceConfigs` 是给 Bettbox 读的数据契约，部分字段只在图形化界面里被消费。
+
+- ⚠️ **策略组图标只认 `serviceConfigs` 里的 `icon` 字段**：只有在 `serviceConfigs`（含展开进来的 `regionServiceConfigs` 地区组条目）里定义了 `icon`，Bettbox 的图形化界面才会显示该策略组的图标。`createRegionGroup` 用 `regionDefinitions` 的 `icon` 生成的组对象、以及 `regionDefinitions` 自身的 `icon`，都不负责 GUI 显示。因此 `regionServiceConfigs` 的 `icon: region.icon` 即使没有 JS 代码读取，也**不是死代码，禁止删除**。
+- **页面层级由 `Compatible_With_Bettbox.policyGroupOptions` 决定**：该数组来自 `serviceConfigs.map((svc) => svc.name)`。只有列在其中的策略组会显示在**二级页面**；没有列进去的策略组一律显示在**三级页面**。新增/删除策略组时要同步考虑它应该出现在哪一层。
+- 对照（本次确属死代码、已删除）：`regionServiceConfigs.baseOption` 无任何读取点——地区组由 `buildRegionGroups → createRegionGroup` 独立构建并直接使用 `selectBaseOption`，且这些条目会被 `serviceConfigs.filter((svc) => !svc.isRegionGroup)` 排除，到不了消费 `svc.baseOption` 的分流组循环。

@@ -390,9 +390,9 @@ const baseGroups = [
   },
 ];
 
+// 仅用于在Bettbox上显示图形化界面
 const regionServiceConfigs = regionDefinitions.map((region) => ({
   name: region.name,
-  baseOption: selectBaseOption,
   icon: region.icon,
   isRegionGroup: true,
 }));
