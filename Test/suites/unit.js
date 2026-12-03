@@ -182,13 +182,26 @@ function runUnitTests(h, api) {
   });
 
   h.section('单元测试 · simplifyDomainPolicy（节点域名 DNS 策略压缩）');
-  h.test('相同 DNS 的同一后缀子域 → 合并为 +. 后缀规则', () =>
+  h.test('相同 DNS 的同一后缀子域 → 合并为 . 后缀规则', () =>
     h.assertDeep(
       api.simplifyDomainPolicy({
         'a.example.com': ['https://dns.example/dns-query'],
         'b.example.com': ['https://dns.example/dns-query'],
       }),
-      { '+.example.com': ['https://dns.example/dns-query'] },
+      { '.example.com': ['https://dns.example/dns-query'] },
+    ),
+  );
+  h.test('. 后缀不覆盖后缀本身 → 两段域名仍需单独保留', () =>
+    h.assertDeep(
+      api.simplifyDomainPolicy({
+        'example.com': 'https://dns.example/dns-query',
+        'a.example.com': 'https://dns.example/dns-query',
+        'b.example.com': 'https://dns.example/dns-query',
+      }),
+      {
+        'example.com': 'https://dns.example/dns-query',
+        '.example.com': 'https://dns.example/dns-query',
+      },
     ),
   );
   h.test('DNS 不同或只有一个子域 → 保留精确规则', () =>

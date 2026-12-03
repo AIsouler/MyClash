@@ -102,7 +102,7 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     h.assertEqual(out.dns['enhanced-mode'], 'fake-ip');
     // 相同 DNS 的节点域名按后缀压缩为一条规则；两侧的私有 DNS 都参与，并统一剥离 # 后缀
     const policy = out.dns['proxy-server-nameserver-policy'];
-    h.assertDeep(policy['+.example.com'], [
+    h.assertDeep(policy['.example.com'], [
       'https://private.example-dns.com/dns-query',
       'https://private-proxy.example-dns.com/dns-query',
     ]);
@@ -126,7 +126,7 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     const out = api.main(cfg);
     const policy = out.dns['proxy-server-nameserver-policy'];
     // 未改写的多个 example.com 节点共享 DNS，策略应压缩为后缀规则
-    const privateDNS = policy['+.example.com'];
+    const privateDNS = policy['.example.com'];
     h.assert(privateDNS.includes('https://private.example-dns.com/dns-query#DIRECT'), '应规范化 #direct 后缀');
     h.assertEqual(
       privateDNS.filter((dns) => dns === 'https://private.example-dns.com/dns-query#DIRECT').length,
@@ -227,7 +227,7 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     };
     const out = api.main(cfg);
     h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
-      '+.example.com': ['https://private.example-dns.com/dns-query'],
+      '.example.com': ['https://private.example-dns.com/dns-query'],
     });
   });
   h.test('节点 hosts 映射改写为 server，不再复制 hosts', () => {
@@ -433,7 +433,7 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       'proxy-server-nameserver': ['https://ns-proxy-private.example.com/dns-query'],
     };
     h.assertDeep(api.main(cfg).dns['proxy-server-nameserver-policy'], {
-      '+.example.com': ['https://ns-private.example.com/dns-query', 'https://ns-proxy-private.example.com/dns-query'],
+      '.example.com': ['https://ns-private.example.com/dns-query', 'https://ns-proxy-private.example.com/dns-query'],
     });
   });
   h.test('policy 条目需只有 1 条 DNS 才触发改写，远程 DoH 策略原样保留', () => {
@@ -524,7 +524,7 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
     };
     const policy = api.main(cfg).dns['proxy-server-nameserver-policy'];
     // 两个私有 DoH 被保留（host 不含公共 DNS 关键字），展开写法的 IPv6 公共 DNS 被过滤
-    h.assertDeep(policy['+.example.com'], [
+    h.assertDeep(policy['.example.com'], [
       'https://private.example.org/alidns/dns-query',
       'https://private.example.org/dns-query?tag=doh.pub',
     ]);
