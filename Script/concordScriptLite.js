@@ -1859,6 +1859,7 @@ function main(config) {
     'auto-route': true,
     'strict-route': true,
     'auto-detect-interface': true,
+    'congestion-controller': 'bbr',
     'dns-hijack': ['any:53', 'tcp://any:53'],
   };
 
