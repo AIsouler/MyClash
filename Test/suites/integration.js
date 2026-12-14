@@ -7,8 +7,15 @@ const proxyNames = (proxies) => proxies.map((p) => p.name);
 
 /**
  * 集成测试：直接调用 main() 对模拟订阅进行覆写并断言输出。
+ *
+ * 同一套断言由所有脚本共用（mihomo 版 + concord 版），脚本本身只是数据条目。
+ * 引擎/版本的固有差异（是否注册 Bettbox 图形化界面、是否含韩国地区组等）
+ * 只决定「用例是否注册」，不写进断言内部，避免出现 concord 专属副本。
+ *
+ * @param {object} script lib/scripts.js 中的脚本条目（file / label / suites / meta）
  */
-function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
+function runIntegrationTests(h, api, fx, loadScript, script) {
+  const scriptFile = script.file;
   // ---------------- 节点过滤与标准化 ----------------
   h.section('集成测试 · 节点过滤与标准化');
   h.test('节点过滤与标准化：剔除无效节点、保留有效节点并补国旗', () => {
@@ -648,24 +655,29 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       );
     });
   });
-  h.test('地区选项顺序：Bettbox 第一页注册与 ruleOptionsEnable 键顺序', () => {
-    const opts = api.Compatible_With_Bettbox.policyGroupOptions;
-    const regions = ['香港', '日本', '美国', '新加坡', '台湾'];
-    for (const region of regions) {
-      h.assert(opts.includes(region), `${region} 应注册到 Bettbox 第一页`);
-    }
-    h.assert(!opts.includes('其他节点'), '其他节点不应注册开关');
-    for (const name of ['低倍率节点', '高倍率节点', '家宽节点']) {
-      h.assert(!opts.includes(name), `${name} 不应注册到第一页`);
-    }
-    const firstRegion = Math.min(...regions.map((name) => opts.indexOf(name)));
-    h.assert(firstRegion > opts.indexOf('AdBlock'), '地区组应排在分流组之后');
-
+  // 开关顺序由脚本自身的 ruleOptionsEnable 决定，与引擎无关，所有脚本共用
+  h.test('地区开关顺序：ruleOptionsEnable 键顺序', () => {
     const keys = Object.keys(api.ruleOptionsEnable);
     const idx = (name) => keys.indexOf(name);
     h.assert(idx('香港') > idx('AdBlock'), '地区开关应排在分流开关之后');
     h.assert(idx('台湾') < idx('极简国内外分流模式'), '地区开关应排在非分流开关之前');
   });
+  // Bettbox 图形化界面的注册顺序：仅仍声明 Compatible_With_Bettbox 的脚本（mihomo 版）适用
+  if (api.Compatible_With_Bettbox) {
+    h.test('Bettbox 第一页注册：地区组排在分流组之后', () => {
+      const opts = api.Compatible_With_Bettbox.policyGroupOptions;
+      const regions = ['香港', '日本', '美国', '新加坡', '台湾'];
+      for (const region of regions) {
+        h.assert(opts.includes(region), `${region} 应注册到 Bettbox 第一页`);
+      }
+      h.assert(!opts.includes('其他节点'), '其他节点不应注册开关');
+      for (const name of ['低倍率节点', '高倍率节点', '家宽节点']) {
+        h.assert(!opts.includes(name), `${name} 不应注册到第一页`);
+      }
+      const firstRegion = Math.min(...regions.map((name) => opts.indexOf(name)));
+      h.assert(firstRegion > opts.indexOf('AdBlock'), '地区组应排在分流组之后');
+    });
+  }
   h.test('地区组全关 → 其他节点、倍率组与家宽组照常生成', () =>
     withOptions(api, { 香港: false, 日本: false, 美国: false, 新加坡: false, 台湾: false }, () => {
       const regions = ['香港', '日本', '美国', '新加坡', '台湾'];
@@ -693,7 +705,8 @@ function runIntegrationTests(h, api, fx, loadScript, scriptFile) {
       h.assert(!('default-selected' in aiOf(out)), '美国地区关闭后不应再写默认选中');
     });
   });
-  if (scriptFile.includes('mihomoScript')) {
+  // 韩国地区组只有全量版定义（精简版无该地区与开关），按脚本声明的地区列表决定是否注册用例
+  if (script.meta.regions.includes('韩国')) {
     h.test('韩国地区组：全量版默认关闭，开启后按节点生成', () => {
       const build = () => {
         const cfg = fx.minimalSubscription();

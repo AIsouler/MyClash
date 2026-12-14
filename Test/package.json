@@ -2,7 +2,7 @@
     "name": "myclash-script-tests",
     "version": "1.0.0",
     "private": true,
-    "description": "MyClash 覆写脚本（Script/Script.js 与 Script/mihomoScript.js）的测试套件",
+    "description": "MyClash 覆写脚本测试套件：mihomo 版与 concord 版四个脚本共用 Node 单元+集成测试，并全部参与 QuickJS 验证",
     "scripts": {
         "test": "node run-tests.js",
         "test:quickjs": "node run-tests.js --quickjs"
