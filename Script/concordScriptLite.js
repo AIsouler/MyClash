@@ -3,14 +3,9 @@
  * 作者：AIsouler
  * 源仓库：https://github.com/AIsouler/MyClash
  * 脚本链接：https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/concordScriptLite.js
- * 兼容说明：已按 Concord 兼容性文档移除不支持的参数（path-in-bundle、external-ui、tun.auto-redirect、external-controller）
- * 友情推荐，非常好用、省电且内存占用低的代理软件：https://github.com/appshubcc/Bettbox
  */
 
 // --- 静态配置区域 ---
-
-// 适配 Bettbox 自定义配置参数
-const Compatible_With_Bettbox = { ruleOptionsEnable: true };
 
 /**
  * 自定义配置选项
@@ -346,13 +341,6 @@ const baseGroups = [
   },
 ];
 
-// 仅用于在Bettbox上显示图形化界面
-const regionServiceConfigs = regionDefinitions.map((region) => ({
-  name: region.name,
-  icon: region.icon,
-  isRegionGroup: true,
-}));
-
 // 定义分流策略组配置
 const serviceConfigs = [
   ...baseGroups,
@@ -448,14 +436,7 @@ const serviceConfigs = [
     icon: `${iconBaseUrl}AdBlock.svg`,
     rules: ['RULE-SET,category-ads,AdBlock'],
   },
-  ...regionServiceConfigs,
 ];
-
-/**
- * 适配 Bettbox 策略组开关
- * 声明哪些开关属于策略组：基础策略组 + 全部分流策略组。
- */
-Compatible_With_Bettbox.policyGroupOptions = serviceConfigs.map((svc) => svc.name);
 
 // ---节点过滤、重命名及验证---
 
@@ -766,7 +747,6 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   const priorityRules = [];
   const finalRuleProviders = { ...baseRuleProviders };
 
-  const serviceGroupConfigs = serviceConfigs.filter((svc) => !svc.isRegionGroup);
   const { customProxyNames = [], customGroup = null } = customizeInfo || {};
   const filteredProxyNames = filteredProxies.map((p) => p.name);
   const allProxiesNames = [...filteredProxyNames, ...customProxyNames];
@@ -843,7 +823,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
     icon: `${iconBaseUrl}Proxy.svg`,
   });
 
-  for (const svc of serviceGroupConfigs) {
+  for (const svc of serviceConfigs) {
     if (!ruleOptionsEnable[svc.name]) continue;
 
     (svc.priority ? priorityRules : functionalRules).push(...(svc.rules || []));

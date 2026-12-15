@@ -6,7 +6,7 @@ const fx = require('./lib/fixtures');
 const { runUnitTests } = require('./suites/unit');
 const { runIntegrationTests } = require('./suites/integration');
 const { runQuickJSChecks } = require('./lib/quickjs-check');
-const { SCRIPTS } = require('./lib/scripts');
+const { NODE_TEST_SCRIPTS } = require('./lib/scripts');
 
 // 运行范围筛选：--node / --quickjs；不传参数则全部运行
 const ARGS = new Set(process.argv.slice(2));
@@ -38,9 +38,9 @@ async function main() {
   let totalPassed = 0;
   let totalFailed = 0;
 
-  // Node 单元 + 集成测试
+  // Node 单元 + 集成测试（四个脚本共用同一套断言，见 lib/scripts.js 的 suites 声明）
   if (shouldRunNode) {
-    for (const script of SCRIPTS) {
+    for (const script of NODE_TEST_SCRIPTS) {
       console.log(`\n${'='.repeat(64)}`);
       console.log(`  测试对象: ${script.label}  (${script.file})`);
       console.log(`${'='.repeat(64)}`);
@@ -49,7 +49,7 @@ async function main() {
       const h = new Harness(script.label);
 
       runUnitTests(h, api);
-      runIntegrationTests(h, api, fx, loadScript, script.file);
+      runIntegrationTests(h, api, fx, loadScript, script);
       printDemo(api, script.label, script.meta);
 
       const s = h.summary();
