@@ -253,6 +253,23 @@ group_common_auto:
     hidden: true,
   }
 
+group_common_smart:
+  &group_common_smart {
+    type: smart,
+    interval: 600,
+    timeout: 5000,
+    max-failed-times: 3,
+    empty-fallback: REJECT,
+    url: 'https://www.apple.com/library/test/success.html',
+    lazy: true,
+    tolerance: 50,
+    include-all: true,
+    exclude-type: 'DIRECT',
+    policy-priority: '',
+    icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Smart.svg',
+    hidden: true,
+  }
+
 # 通用代理节点组
 proxies_default:
   &proxies_default {
@@ -381,75 +398,93 @@ proxy-groups:
   - name: '香港'
     <<: [*group_common_select, *HK_filter]
     include-all: true
-    proxies: ['香港-自动选择']
+    proxies: ['香港-自动选择', '香港-智能选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/HongKong.svg'
   - name: '香港-自动选择'
     <<: [*group_common_auto, *HK_filter]
+  - name: '香港-智能选择'
+    <<: [*group_common_smart, *HK_filter]
 
   - name: '日本'
     <<: [*group_common_select, *JP_filter]
     include-all: true
-    proxies: ['日本-自动选择']
+    proxies: ['日本-自动选择', '日本-智能选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Japan.svg'
   - name: '日本-自动选择'
     <<: [*group_common_auto, *JP_filter]
+  - name: '日本-智能选择'
+    <<: [*group_common_smart, *JP_filter]
 
   - name: '美国'
     <<: [*group_common_select, *US_filter]
     include-all: true
-    proxies: ['美国-自动选择']
+    proxies: ['美国-自动选择', '美国-智能选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/America.svg'
   - name: '美国-自动选择'
     <<: [*group_common_auto, *US_filter]
+  - name: '美国-智能选择'
+    <<: [*group_common_smart, *US_filter]
 
   - name: '新加坡'
     <<: [*group_common_select, *SG_filter]
     include-all: true
-    proxies: ['新加坡-自动选择']
+    proxies: ['新加坡-自动选择', '新加坡-智能选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Singapore.svg'
   - name: '新加坡-自动选择'
     <<: [*group_common_auto, *SG_filter]
+  - name: '新加坡-智能选择'
+    <<: [*group_common_smart, *SG_filter]
 
   - name: '台湾'
     <<: [*group_common_select, *TW_filter]
     include-all: true
-    proxies: ['台湾-自动选择']
+    proxies: ['台湾-自动选择', '台湾-智能选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Taiwan.svg'
   - name: '台湾-自动选择'
     <<: [*group_common_auto, *TW_filter]
+  - name: '台湾-智能选择'
+    <<: [*group_common_smart, *TW_filter]
 
   - name: '低倍率节点'
     <<: [*group_common_select, *low_filter]
     include-all: true
-    proxies: ['低倍率节点-自动选择']
+    proxies: ['低倍率节点-自动选择', '低倍率节点-智能选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Available.svg'
   - name: '低倍率节点-自动选择'
     <<: [*group_common_auto, *low_filter]
+  - name: '低倍率节点-智能选择'
+    <<: [*group_common_smart, *low_filter]
 
   - name: '高倍率节点'
     <<: [*group_common_select, *high_filter]
     include-all: true
-    proxies: ['高倍率节点-自动选择']
+    proxies: ['高倍率节点-自动选择', '高倍率节点-智能选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Airport.svg'
   - name: '高倍率节点-自动选择'
     <<: [*group_common_auto, *high_filter]
+  - name: '高倍率节点-智能选择'
+    <<: [*group_common_smart, *high_filter]
 
   - name: '家宽节点'
     <<: [*group_common_select, *home_filter]
     include-all: true
-    proxies: ['家宽节点-自动选择']
+    proxies: ['家宽节点-自动选择', '家宽节点-智能选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Home.svg'
   - name: '家宽节点-自动选择'
     <<: [*group_common_auto, *home_filter]
+  - name: '家宽节点-智能选择'
+    <<: [*group_common_smart, *home_filter]
 
   - name: '其他节点'
     <<: [*group_common_select, *exclude_filter]
     include-all: true
     exclude-type: 'DIRECT'
-    proxies: ['其他节点-自动选择']
+    proxies: ['其他节点-自动选择', '其他节点-智能选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/WorldMap.svg'
   - name: '其他节点-自动选择'
     <<: [*group_common_auto, *exclude_filter]
+  - name: '其他节点-智能选择'
+    <<: [*group_common_smart, *exclude_filter]
 
 # --- 路由规则 (Rules) ---
 

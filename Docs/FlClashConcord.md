@@ -76,7 +76,7 @@ https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/concordConfigLite
 
 ## 与 mihomo 版的区别
 
-concord 版本不是新写的配置，而是从 mihomo 版逐项裁剪而来，只删掉了 Concord 不读、或留着只会白报一条告警的参数，其余策略组、规则集、DNS 方案完全一致。
+concord 版本不是新写的配置，而是从 mihomo 版逐项裁剪而来，只删掉了 Concord 不读、或留着只会白报一条告警的参数，其余策略组、规则集、DNS 方案基本一致；另外地区手动选择组内额外嵌套了 `地区-智能选择` 组（如 `香港-智能选择`，见下文「地区智能选择组」）。
 
 | 被移除 / 改写的参数              | 原因                                                                                 |
 | -------------------------------- | ------------------------------------------------------------------------------------ |
@@ -86,6 +86,16 @@ concord 版本不是新写的配置，而是从 mihomo 版逐项裁剪而来，�
 | `external-controller`            | FlClash 内嵌内核时自己接管监听地址，写了只会多一条告警                               |
 | `tun.stack`                      | Concord 只有一套自研用户态栈，该键被**静默**忽略                                     |
 | `tun.congestion-controller`      | mihomo 版用 `bbr3`，Concord 没有 BBR v3（会退回 CUBIC 并告警）；concord 版改用 `bbr` |
+
+### 地区智能选择组（Concord 版新增）
+
+concord 版各地区手动选择组内除 `地区-自动选择` 外，还像自动选择一样嵌套了 `地区-智能选择` 组（如 `香港-智能选择`，类型为 `smart`）：
+
+- 脚本：由 `ruleOptionsEnable.生成地区智能选择组` 开关控制（默认开启）；关闭后不生成任何 `-智能选择` 组，仅关闭自动选择时智能选择组仍会嵌套。
+- 配置文件：使用 `group_common_smart` 锚点，各手动选择组的 `proxies` 已列出对应的 `-智能选择` 组。
+- 图标：统一化后的 `Icons/svg/Smart.svg`（1024 画布、绿色竖直渐变）。
+- 参数：只使用 Concord 支持的 `url`、`interval`、`timeout`、`max-failed-times`、`empty-fallback`、`tolerance`、`lazy`、`exclude-type`、`policy-priority`；`uselightgbm` / `collectdata` / `sample-rate` / `prefer-asn` 等模型参数会被忽略。
+- 行为：按探测延迟 + 真实流量失败评分，同一站点一小时内粘同一个节点，比 `url-test` 更能避免“测速好但实际超时”；全局「自动选择」组仍保持 `url-test` 不变。
 
 另外，那些只用来挂锚点的容器键（`dns_common`、`rule_providers_common`、`group_common`、`proxies_common`、`group_filter`）已经全部去掉，锚点直接定义在原来的下级键上（如 `chinaDNS: &chinaDNS [...]`）。这些键自身带锚点，Concord 会把它们当作模板键静默丢弃；再多包一层没有锚点的容器，就会每个容器报一条 `unknown_key` 警告，FlClash 会弹出「配置警告」。
 
@@ -141,7 +151,6 @@ concord -t -c config.yaml
 
 留作后续可选项，用之前请自行评估对分流和体验的影响：
 
-- **`type: smart` 策略组**：Concord 实现了 vernesong/mihomo 的 `smart` 组（不带模型），按探测延迟 + 真实流量失败评分，同一站点一小时内粘同一个节点，比 `url-test` 更能避免“测速好但实际超时”。本仓库的「自动选择」仍是 `url-test`。
 - **`dns.append-system: true`**：Concord 扩展键，把 `system://` 追加到 `nameserver` 末尾，作为最后兜底。
 - **MITM 与 Surge/Loon 规则**：`URL-REGEX`、`USER-AGENT`、`SCRIPT,,` 规则和 `REJECT-TINYGIF` 等变体，配合 `mitm` 模块可做去广告/改写。
 - **`rematch` 出站**：把连接重新丢回规则匹配（`target-sub-rule` 可指定子规则、`target-rematch-name` 指定名称），适合「二次分流」。
