@@ -1444,7 +1444,8 @@ function applyHostsToProxies(proxies, hosts) {
 
 /**
  * 剥离 DNS 地址的 # 策略组后缀；
- * 参数包含 direct 或 直连 时，强制改为 #DIRECT
+ * 参数包含 direct 或 直连 时，强制改为 #DIRECT；
+ * 前缀为空（如仅写了 #DIRECT）时返回空串，避免无效条目被当成私有 DNS 保留
  */
 function stripDnsSuffix(dns) {
   const str = String(dns);
@@ -1452,6 +1453,7 @@ function stripDnsSuffix(dns) {
   if (hashIndex === -1) return str;
 
   const prefix = str.slice(0, hashIndex).trim();
+  if (prefix.length === 0) return '';
 
   const suffix = str
     .slice(hashIndex + 1)
@@ -1464,10 +1466,64 @@ function stripDnsSuffix(dns) {
 }
 
 /**
- * 判断节点 server 是否为 IP 地址（IPv4 / IPv6），用于从节点域名集合中排除 IP 类型的 server
+ * 判断节点 server 是否为 IP 地址（IPv4 / IPv6），用于从节点域名集合中排除 IP 类型的 server。
+ * 严格校验：IPv4 每段 0-255 且不允许前导零；IPv6 支持压缩写法、方括号、zone id 与内嵌 IPv4。
  */
 function isIpAddress(server) {
-  return /^\d{1,3}(\.\d{1,3}){3}$/.test(server) || server.includes(':');
+  if (typeof server !== 'string') return false;
+  const value = server.trim();
+  if (value.length === 0) return false;
+
+  const isIPv4 = (str) => {
+    const octets = str.split('.');
+    return octets.length === 4 && octets.every((octet) => /^(?:0|[1-9]\d{0,2})$/.test(octet) && Number(octet) <= 255);
+  };
+
+  if (isIPv4(value)) return true;
+
+  let candidate = value;
+  if (candidate.startsWith('[') && candidate.endsWith(']')) {
+    candidate = candidate.slice(1, -1);
+  }
+  const zoneIndex = candidate.indexOf('%');
+  if (zoneIndex !== -1) {
+    const zone = candidate.slice(zoneIndex + 1);
+    if (zone.length === 0 || /[\s%]/.test(zone)) return false;
+    candidate = candidate.slice(0, zoneIndex);
+  }
+  if (!candidate.includes(':')) return false;
+
+  const sections = candidate.split('::');
+  if (sections.length > 2) return false;
+
+  const countGroups = (section, allowIPv4Tail) => {
+    if (section.length === 0) return 0;
+
+    const tokens = section.split(':');
+    let groups = 0;
+
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      if (i === tokens.length - 1 && allowIPv4Tail && token.includes('.')) {
+        if (!isIPv4(token)) return null;
+        groups += 2;
+      } else if (/^[0-9a-fA-F]{1,4}$/.test(token)) {
+        groups += 1;
+      } else {
+        return null;
+      }
+    }
+
+    return groups;
+  };
+
+  if (sections.length === 2) {
+    const headGroups = countGroups(sections[0], false);
+    const tailGroups = countGroups(sections[1], true);
+    return headGroups !== null && tailGroups !== null && headGroups + tailGroups <= 7;
+  }
+
+  return countGroups(candidate, true) === 8;
 }
 
 /**
@@ -1752,7 +1808,7 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
       ? simplifyDomainPolicy(nodeDomainPolicies)
       : nodeDomainPolicies;
 
-  const originalFakeIpFilter = originalDnsConfig['fake-ip-filter'] || [];
+  const originalFakeIpFilter = toDnsList(originalDnsConfig['fake-ip-filter']);
   const proxyFakeIpFilter = originalFakeIpFilter.filter((pattern) => matchProxyDomain(pattern));
 
   const dns = {

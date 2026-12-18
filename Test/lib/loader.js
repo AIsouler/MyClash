@@ -17,6 +17,7 @@ const EXPORT_SUFFIX = `
   matchDomainPattern,
   applyHostsToProxies,
   stripDnsSuffix,
+  isIpAddress,
   simplifyDomainPolicy,
   getMatchedRegions,
   toMatchableName,

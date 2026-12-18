@@ -3,9 +3,9 @@
 const { withOptions } = require('../lib/options');
 
 /**
- * 纯函数单元测试，两个脚本共用。
+ * 纯函数单元测试，四个脚本共用。
  * 覆盖：matchDomainPattern / getMatchedRegions / toMatchableName / normalizeProxyName /
- *      buildCustomizeGroups / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / simplifyDomainPolicy
+ *      buildCustomizeGroups / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / isIpAddress / simplifyDomainPolicy
  */
 function runUnitTests(h, api) {
   h.section('单元测试 · matchDomainPattern（域名规则匹配）');
@@ -192,6 +192,57 @@ function runUnitTests(h, api) {
       'https://dns.example.com/dns-query#直连',
     ]) {
       h.assertEqual(api.stripDnsSuffix(url), 'https://dns.example.com/dns-query#DIRECT');
+    }
+  });
+  h.test('前缀为空（仅 # 后缀）→ 返回空串，不保留无效 DNS 条目', () => {
+    for (const value of ['#DIRECT', '#direct', '#直连', '#proxy', '  #DIRECT  ']) {
+      h.assertEqual(api.stripDnsSuffix(value), '');
+    }
+  });
+
+  h.section('单元测试 · isIpAddress（IP 地址严格校验）');
+  h.test('合法 IPv4 / IPv6 识别', () => {
+    for (const value of [
+      '1.2.3.4',
+      '0.0.0.0',
+      '255.255.255.255',
+      '2001:db8::1',
+      '::',
+      '::1',
+      '2001:db8::',
+      '1:2:3:4:5:6:7:8',
+      '[2001:db8::1]',
+      'fe80::1%eth0',
+      '::ffff:127.0.0.1',
+      '::ffff:7f00:1',
+      '1:2:3:4:5:6:1.2.3.4',
+    ]) {
+      h.assert(api.isIpAddress(value), `${value} 应识别为 IP`);
+    }
+  });
+  h.test('非法或非 IP 字符串拒绝识别', () => {
+    for (const value of [
+      'example.com',
+      'example.com:443',
+      'http://example.com',
+      '256.1.1.1',
+      '1.2.3.999',
+      '01.2.3.4',
+      '1.2.3',
+      '1.2.3.4.5',
+      '1.2.3.4:53',
+      '1:2:3:4:5:6:7',
+      '1:2:3:4:5:6:7:8:9',
+      '1::2::3',
+      '1:2:3:4:5:6:7:8::',
+      '::1:2:3:4:5:6:7:8',
+      'gggg::1',
+      '::1%',
+      '::1%a%b',
+      '::1%a b',
+      '',
+    ]) {
+      h.assert(!api.isIpAddress(value), `${JSON.stringify(value)} 不应识别为 IP`);
     }
   });
 

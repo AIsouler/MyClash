@@ -259,6 +259,13 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     h.assert(f2.includes('+.example-apt.com'), '节点 hosts 映射目标域名对应的条目应保留');
     h.assert(!f2.includes('+.unrelated-filter.com'), '与节点无关的条目应被过滤');
   });
+  h.test('fake-ip-filter 为字符串（非数组）→ 按单条处理，不抛错', () => {
+    const cfg = fx.typicalSubscription();
+    cfg.dns['fake-ip-filter'] = '+.example.com';
+    const f = api.main(cfg).dns['fake-ip-filter'];
+    h.assert(f.includes('+.example.com'), '字符串形式的匹配条目应保留');
+    h.assert(!f.includes('www.unrelated.com'), '字符串形式不产生额外条目');
+  });
   h.test('本地监听判定：hosts 改写触发条件与 host/端口匹配', () => {
     const serverOf = (cfg) => api.main(cfg).proxies.find((x) => x.name === '🇭🇰 香港 01 | 中转').server;
     const cases = [
