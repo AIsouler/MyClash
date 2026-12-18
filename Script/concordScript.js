@@ -353,7 +353,6 @@ const urlTestBaseOption = {
 };
 
 // 智能选择（Smart）策略组通用配置
-// 可按需设置 policy-priority（pattern:factor，; 分隔，factor 越大越优先），例如 '家宽|原生:2'
 const smartBaseOption = {
   ...groupBaseOption,
   type: 'smart',
@@ -361,7 +360,6 @@ const smartBaseOption = {
   lazy: true,
   tolerance: 50,
   'exclude-type': 'DIRECT',
-  'policy-priority': '',
   icon: `${iconBaseUrl}Smart.svg`,
   hidden: true,
 };
@@ -960,20 +958,20 @@ function createRegionGroup(name, icon, proxies) {
   const nestedProxies = [];
   const nestedGroups = [];
 
-  if (generateRegionAutoSelectEnabled) {
-    nestedProxies.push(urlTestName);
-    nestedGroups.push({
-      ...urlTestBaseOption,
-      name: urlTestName,
-      proxies,
-    });
-  }
-
   if (generateRegionSmartEnabled) {
     nestedProxies.push(smartName);
     nestedGroups.push({
       ...smartBaseOption,
       name: smartName,
+      proxies,
+    });
+  }
+
+  if (generateRegionAutoSelectEnabled) {
+    nestedProxies.push(urlTestName);
+    nestedGroups.push({
+      ...urlTestBaseOption,
+      name: urlTestName,
       proxies,
     });
   }
