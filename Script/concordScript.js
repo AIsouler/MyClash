@@ -90,7 +90,7 @@ const prefixRules = [
 // 此处添加自定义节点，填入下方[]内（可选，留空则不生成“自建节点”策略组）
 // 自定义节点不参与节点过滤与 hosts 改写；与订阅节点（标准化后）重名时自动添加“自建-”前缀
 // 示例：
-// const customizeProxies = [
+// const customProxyConfigs = [
 //   {
 //     name: '自建-日本-01',
 //     type: 'vmess',
@@ -108,7 +108,7 @@ const prefixRules = [
 //     },
 //   },
 // ];
-const customizeProxies = [];
+const customProxyConfigs = [];
 
 // 链式代理启用时，自定义节点的 dialer-proxy 引用目标
 const dialerProxyName = '链式中转';
@@ -118,7 +118,7 @@ const excludeFilter =
   /群|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|地址|频道|电报|无法|说明|提示|访问|支持|教程|关注|更新|作者|加入|超时|收藏|优惠|福利|邀请|好友|失联|选择|剩余|公益|发布|DIZTNA|通路|登录|禁止|定时|渠道|牢记|永久|余额|阁下|本站|刷新|导航|建议|重置|以下|过滤|⚠️|@|t\.me\/\+|\bexpire\b|\bhttps?:\/\/|\.com|\btraffic\b/iu;
 
 // 屏蔽代理QUIC流量
-const blockForeignQuic = [
+const blockForeignQuicRules = [
   'AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((RULE-SET,cn),(RULE-SET,cn_ip,no-resolve)))))),REJECT',
 ];
 
@@ -231,13 +231,13 @@ const homeRegionDefinitions = [
 const allRegionDefinitions = [...regionDefinitions, ...rateRegionDefinitions, ...homeRegionDefinitions];
 
 // Rule Providers 通用配置
-const ruleProviderCommonDomain = {
+const domainRuleProviderBase = {
   type: 'http',
   format: 'mrs',
   interval: 86400,
   behavior: 'domain',
 };
-const ruleProviderCommonIpcidr = {
+const ipCidrRuleProviderBase = {
   type: 'http',
   format: 'mrs',
   interval: 86400,
@@ -249,52 +249,52 @@ const baseRuleProviders = {
   // --- 直连规则集 ---
 
   private: {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/private.mrs`,
     path: './ruleset/private.mrs',
   },
   private_ip: {
-    ...ruleProviderCommonIpcidr,
+    ...ipCidrRuleProviderBase,
     url: `${ruleSetBaseUrl}geoip/private.mrs`,
     path: './ruleset/private_ip.mrs',
   },
   games_cn: {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/category-games@cn.mrs`,
     path: './ruleset/category-games@cn.mrs',
   },
   games_download_cn: {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/category-game-platforms-download@cn.mrs`,
     path: './ruleset/category-game-platforms-download@cn.mrs',
   },
   synology: {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/synology.mrs`,
     path: './ruleset/synology.mrs',
   },
   nvidia_cn: {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/nvidia@cn.mrs`,
     path: './ruleset/nvidia@cn.mrs',
   },
   apple_cn: {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/apple@cn.mrs`,
     path: './ruleset/apple@cn.mrs',
   },
   microsoft_cn: {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/microsoft@cn.mrs`,
     path: './ruleset/microsoft@cn.mrs',
   },
   'geolocation-cn': {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/geolocation-cn.mrs`,
     path: './ruleset/geolocation-cn.mrs',
   },
   cn_ip: {
-    ...ruleProviderCommonIpcidr,
+    ...ipCidrRuleProviderBase,
     url: `${ruleSetBaseUrl}geoip/cn.mrs`,
     path: './ruleset/cn_ip.mrs',
   },
@@ -302,7 +302,7 @@ const baseRuleProviders = {
   // --- 代理规则集 ---
 
   'geolocation-!cn': {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/geolocation-!cn.mrs`,
     path: './ruleset/geolocation-!cn.mrs',
   },
@@ -310,17 +310,17 @@ const baseRuleProviders = {
   // --- 其他规则集 ---
 
   fakeip_filter: {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/fakeip-filter.mrs`,
     path: './ruleset/fakeip-filter.mrs',
   },
   cn: {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/cn.mrs`,
     path: './ruleset/cn.mrs',
   },
   douyin: {
-    ...ruleProviderCommonDomain,
+    ...domainRuleProviderBase,
     url: `${ruleSetBaseUrl}geosite/douyin.mrs`,
     path: './ruleset/douyin.mrs',
   },
@@ -408,7 +408,7 @@ const serviceConfigs = [
     defaultSelected: '直连',
     providers: {
       googlefcm: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/googlefcm.mrs`,
         path: './ruleset/googlefcm.mrs',
       },
@@ -421,7 +421,7 @@ const serviceConfigs = [
     baseOption: selectBaseOption,
     providers: {
       youtube: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/youtube.mrs`,
         path: './ruleset/youtube.mrs',
       },
@@ -434,12 +434,12 @@ const serviceConfigs = [
     baseOption: selectBaseOption,
     providers: {
       google: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/google.mrs`,
         path: './ruleset/google.mrs',
       },
       google_ip: {
-        ...ruleProviderCommonIpcidr,
+        ...ipCidrRuleProviderBase,
         url: `${ruleSetBaseUrl}geoip/google.mrs`,
         path: './ruleset/google_ip.mrs',
       },
@@ -454,7 +454,7 @@ const serviceConfigs = [
     defaultSelected: '美国',
     providers: {
       ai: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/category-ai-!cn.mrs`,
         path: './ruleset/ai.mrs',
       },
@@ -472,7 +472,7 @@ const serviceConfigs = [
     baseOption: selectBaseOption,
     providers: {
       github: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/github.mrs`,
         path: './ruleset/github.mrs',
       },
@@ -486,12 +486,12 @@ const serviceConfigs = [
     direct: true,
     providers: {
       microsoft: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/microsoft.mrs`,
         path: './ruleset/microsoft.mrs',
       },
       microsoft_ip: {
-        ...ruleProviderCommonIpcidr,
+        ...ipCidrRuleProviderBase,
         url: `${ruleSetBaseUrl}geoip/microsoft.mrs`,
         path: './ruleset/microsoft_ip.mrs',
       },
@@ -506,12 +506,12 @@ const serviceConfigs = [
     direct: true,
     providers: {
       apple: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/apple.mrs`,
         path: './ruleset/apple.mrs',
       },
       apple_ip: {
-        ...ruleProviderCommonIpcidr,
+        ...ipCidrRuleProviderBase,
         url: `${ruleSetBaseUrl}geoip/apple.mrs`,
         path: './ruleset/apple_ip.mrs',
       },
@@ -525,12 +525,12 @@ const serviceConfigs = [
     baseOption: selectBaseOption,
     providers: {
       telegram: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/telegram.mrs`,
         path: './ruleset/telegram.mrs',
       },
       telegram_ip: {
-        ...ruleProviderCommonIpcidr,
+        ...ipCidrRuleProviderBase,
         url: `${ruleSetBaseUrl}geoip/telegram.mrs`,
         path: './ruleset/telegram_ip.mrs',
       },
@@ -545,12 +545,12 @@ const serviceConfigs = [
     direct: true,
     providers: {
       steam: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/steam.mrs`,
         path: './ruleset/steam.mrs',
       },
       steam_ip: {
-        ...ruleProviderCommonIpcidr,
+        ...ipCidrRuleProviderBase,
         url: `${ruleSetBaseUrl}geoip/steam.mrs`,
         path: './ruleset/steam_ip.mrs',
       },
@@ -565,12 +565,12 @@ const serviceConfigs = [
     defaultSelected: '日本',
     providers: {
       tiktok: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/tiktok.mrs`,
         path: './ruleset/tiktok.mrs',
       },
       tiktok_ip: {
-        ...ruleProviderCommonIpcidr,
+        ...ipCidrRuleProviderBase,
         url: `${ruleSetBaseUrl}geoip/tiktok.mrs`,
         path: './ruleset/tiktok_ip.mrs',
       },
@@ -584,12 +584,12 @@ const serviceConfigs = [
     baseOption: selectBaseOption,
     providers: {
       twitter: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/twitter.mrs`,
         path: './ruleset/twitter.mrs',
       },
       twitter_ip: {
-        ...ruleProviderCommonIpcidr,
+        ...ipCidrRuleProviderBase,
         url: `${ruleSetBaseUrl}geoip/twitter.mrs`,
         path: './ruleset/twitter_ip.mrs',
       },
@@ -603,7 +603,7 @@ const serviceConfigs = [
     baseOption: selectBaseOption,
     providers: {
       reddit: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/reddit.mrs`,
         path: './ruleset/reddit.mrs',
       },
@@ -616,12 +616,12 @@ const serviceConfigs = [
     baseOption: selectBaseOption,
     providers: {
       meta: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/meta.mrs`,
         path: './ruleset/meta.mrs',
       },
       facebook_ip: {
-        ...ruleProviderCommonIpcidr,
+        ...ipCidrRuleProviderBase,
         url: `${ruleSetBaseUrl}geoip/facebook.mrs`,
         path: './ruleset/facebook_ip.mrs',
       },
@@ -635,7 +635,7 @@ const serviceConfigs = [
     baseOption: selectBaseOption,
     providers: {
       line: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/line.mrs`,
         path: './ruleset/line.mrs',
       },
@@ -648,12 +648,12 @@ const serviceConfigs = [
     baseOption: selectBaseOption,
     providers: {
       netflix: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/netflix.mrs`,
         path: './ruleset/netflix.mrs',
       },
       netflix_ip: {
-        ...ruleProviderCommonIpcidr,
+        ...ipCidrRuleProviderBase,
         url: `${ruleSetBaseUrl}geoip/netflix.mrs`,
         path: './ruleset/netflix_ip.mrs',
       },
@@ -668,7 +668,7 @@ const serviceConfigs = [
     direct: true,
     providers: {
       emby: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/category-emby.mrs`,
         path: './ruleset/emby.mrs',
       },
@@ -682,7 +682,7 @@ const serviceConfigs = [
     direct: true,
     providers: {
       pikpak: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/pikpak.mrs`,
         path: './ruleset/pikpak.mrs',
       },
@@ -696,12 +696,12 @@ const serviceConfigs = [
     direct: true,
     providers: {
       spotify: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/spotify.mrs`,
         path: './ruleset/spotify.mrs',
       },
       spotify_ip: {
-        ...ruleProviderCommonIpcidr,
+        ...ipCidrRuleProviderBase,
         url: `${ruleSetBaseUrl}geoip/spotify.mrs`,
         path: './ruleset/spotify_ip.mrs',
       },
@@ -716,7 +716,7 @@ const serviceConfigs = [
     defaultSelected: '日本',
     providers: {
       cryptocurrency: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/category-cryptocurrency.mrs`,
         path: './ruleset/cryptocurrency.mrs',
       },
@@ -730,7 +730,7 @@ const serviceConfigs = [
     defaultSelected: '美国',
     providers: {
       paypal: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/paypal.mrs`,
         path: './ruleset/paypal.mrs',
       },
@@ -744,7 +744,7 @@ const serviceConfigs = [
     defaultSelected: '香港',
     providers: {
       patreon: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/patreon.mrs`,
         path: './ruleset/patreon.mrs',
       },
@@ -759,7 +759,7 @@ const serviceConfigs = [
     defaultSelected: '美国',
     providers: {
       ehentai: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/ehentai.mrs`,
         path: './ruleset/ehentai.mrs',
       },
@@ -774,7 +774,7 @@ const serviceConfigs = [
     priority: true,
     providers: {
       'category-ads': {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: `${ruleSetBaseUrl}geosite/category-ads.mrs`,
         path: './ruleset/category-ads.mrs',
       },
@@ -807,7 +807,7 @@ function toMatchableName(name) {
  * 节点匹配缓存，避免重复执行正则
  */
 const regionMatchCache = new Map();
-function getMatchedRegions(proxyName) {
+function getMatchedNodeGroups(proxyName) {
   if (regionMatchCache.has(proxyName)) {
     return regionMatchCache.get(proxyName);
   }
@@ -830,7 +830,7 @@ function normalizeProxyName(proxy) {
 
   const nameWithoutFlag = (flag ? originalName.replace(flag, '') : originalName).replace(/\s+/g, ' ').trim();
 
-  const matchedRegions = getMatchedRegions(originalName);
+  const matchedRegions = getMatchedNodeGroups(originalName);
 
   const regionFlag = flag || matchedRegions.find((region) => region.flag)?.flag;
 
@@ -893,7 +893,7 @@ function filterAndNormalizeProxies(config) {
     if (type === 'direct' || type === 'reject' || type === 'rematch') return false;
 
     const matchableName = toMatchableName(proxy.name);
-    const matchedRegions = getMatchedRegions(proxy.name);
+    const matchedRegions = getMatchedNodeGroups(proxy.name);
     const isRateFiltered =
       (filterLowRateProxiesEnabled && matchedRegions.some((region) => region.name === lowRateRegionName)) ||
       (filterHighRateProxiesEnabled && matchedRegions.some((region) => region.name === highRateRegionName));
@@ -988,7 +988,7 @@ function createRegionGroup(name, icon, proxies) {
 /**
  * 将节点按地区/倍率归类，构建地区策略组、倍率策略组与“其他节点”组
  */
-function buildRegionGroups(filteredProxies, customProxies) {
+function buildNodeGroups(filteredProxies, customProxies) {
   const generateRateGroupEnabled = ruleOptionsEnable.生成高低倍率组;
   const generateHomeGroupEnabled = ruleOptionsEnable.生成家宽节点组;
 
@@ -1005,7 +1005,7 @@ function buildRegionGroups(filteredProxies, customProxies) {
   const otherProxies = [];
 
   for (const proxy of [...filteredProxies, ...customProxies]) {
-    const matchedRegions = getMatchedRegions(proxy.name);
+    const matchedRegions = getMatchedNodeGroups(proxy.name);
     const isRegionProxy = matchedRegions.some(
       (region) => regionDefinitions.includes(region) && isRegionEnabled(region),
     );
@@ -1019,15 +1019,15 @@ function buildRegionGroups(filteredProxies, customProxies) {
     }
   }
 
-  const generatedRegionGroups = allRegionDefinitions
+  const generatedNodeGroups = allRegionDefinitions
     .filter((r) => regionGroups[r.name].length > 0 && isGroupEnabled(r))
     .flatMap((r) => createRegionGroup(r.name, r.icon, regionGroups[r.name]));
 
   if (otherProxies.length > 0) {
-    generatedRegionGroups.push(...createRegionGroup('其他节点', `${iconBaseUrl}WorldMap.svg`, otherProxies));
+    generatedNodeGroups.push(...createRegionGroup('其他节点', `${iconBaseUrl}WorldMap.svg`, otherProxies));
   }
 
-  return generatedRegionGroups;
+  return generatedNodeGroups;
 }
 
 // ---构建自定义节点组---
@@ -1037,7 +1037,7 @@ function buildRegionGroups(filteredProxies, customProxies) {
  * 并构建“自建节点”策略组。
  * 自定义节点不参与订阅节点过滤，也不参与 hosts 改写及 DNS 域名处理。
  */
-function buildCustomizeGroups(filteredProxies, customizeList = customizeProxies) {
+function buildCustomGroup(filteredProxies, customizeList = customProxyConfigs) {
   const chainEnabled = ruleOptionsEnable.链式代理;
 
   if (!customizeList.length) {
@@ -1087,7 +1087,7 @@ function buildCustomizeGroups(filteredProxies, customizeList = customizeProxies)
 /**
  * 构建基础/分流策略组/部分节点组、GLOBAL 组与规则集，并汇总分流规则
  */
-function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customizeInfo) {
+function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customizeInfo) {
   const minimalModeEnabled = ruleOptionsEnable.极简国内外分流模式;
   const addAllNodesToServiceGroupsEnabled = ruleOptionsEnable.分流组添加所有节点;
   const chainEnabled = ruleOptionsEnable.链式代理;
@@ -1102,7 +1102,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
   const { customProxyNames = [], customGroup = null } = customizeInfo || {};
   const filteredProxyNames = filteredProxies.map((p) => p.name);
   const allProxiesNames = [...filteredProxyNames, ...customProxyNames];
-  const groupNamesOfSelect = generatedRegionGroups.filter((g) => g.type === 'select').map((g) => g.name);
+  const groupNamesOfSelect = generatedNodeGroups.filter((g) => g.type === 'select').map((g) => g.name);
   const baseGroupNames = baseGroups.filter((g) => ruleOptionsEnable[g.name]).map((g) => g.name);
   const customGroupNames = customGroup ? [customGroup.name] : [];
 
@@ -1227,7 +1227,7 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
       ...customGroupNames,
       ...(chainGroup ? [chainGroup.name] : []),
       directGroup.name,
-      ...generatedRegionGroups.map((g) => g.name),
+      ...generatedNodeGroups.map((g) => g.name),
     ],
     icon: `${iconBaseUrl}Global.svg`,
   };
@@ -1927,9 +1927,9 @@ const commonDnsIps = new Set(commonDnsList.filter((dns) => isIpAddress(dns)).map
 const commonDnsKeywords = commonDnsList.filter((dns) => !isIpAddress(dns));
 
 /**
- * 统一 DNS 列表写法：数组原样、单值包成数组、空值忽略，并剔除空白项
+ * 统一列表字段写法：数组原样、单值包成数组、空值忽略，并剔除空白项
  */
-function toDnsList(raw) {
+function toNonEmptyList(raw) {
   return (Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw]).filter(
     (dns) => String(dns ?? '').trim() !== '',
   );
@@ -2013,7 +2013,7 @@ function isLocalListenTarget(target, listen) {
  * 判断 policy 条目的 DNS 配置是否「有且仅有一条且指向本地 listen 监听」，用于 hosts 改写判定
  */
 function isSingleLocalListenDns(dnsValue, listen) {
-  const dnsList = toDnsList(dnsValue);
+  const dnsList = toNonEmptyList(dnsValue);
   if (dnsList.length !== 1) return false;
 
   return isLocalListenTarget(parseDnsAddress(dnsList[0]), listen);
@@ -2033,7 +2033,7 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
   const originalDnsConfig = config.dns || {};
   const listen = parseListenValue(originalDnsConfig['listen']);
 
-  const proxyServerNameservers = toDnsList(originalDnsConfig['proxy-server-nameserver']);
+  const proxyServerNameservers = toNonEmptyList(originalDnsConfig['proxy-server-nameserver']);
 
   const policyEntries = Object.entries({
     ...originalDnsConfig['nameserver-policy'],
@@ -2085,7 +2085,7 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
 
   const privateDNS = [
     ...new Set(
-      [...toDnsList(originalDnsConfig['nameserver']), ...proxyServerNameservers]
+      [...toNonEmptyList(originalDnsConfig['nameserver']), ...proxyServerNameservers]
         .map(stripDnsSuffix)
         .filter((dns) => dns.length > 0 && !isCommonDns(dns)),
     ),
@@ -2095,7 +2095,7 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
   for (const [domain, dns] of policyEntries) {
     if (!matchProxyDomain(domain) || dns == null) continue;
 
-    const dnsList = toDnsList(dns)
+    const dnsList = toNonEmptyList(dns)
       .map(stripDnsSuffix)
       .filter((item) => item.length > 0);
     if (dnsList.length === 0 || dnsList.some((item) => isLocalListenTarget(parseDnsAddress(item), listen))) continue;
@@ -2119,7 +2119,7 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
       ? simplifyDomainPolicy(nodeDomainPolicies)
       : nodeDomainPolicies;
 
-  const originalFakeIpFilter = toDnsList(originalDnsConfig['fake-ip-filter']);
+  const originalFakeIpFilter = toNonEmptyList(originalDnsConfig['fake-ip-filter']);
   const proxyFakeIpFilter = originalFakeIpFilter.filter((pattern) => matchProxyDomain(pattern));
 
   const dns = {
@@ -2181,11 +2181,11 @@ function main(config) {
 
   const filteredProxies = filterAndNormalizeProxies(config);
 
-  const { customProxies, customProxyNames, customGroup } = buildCustomizeGroups(filteredProxies);
+  const { customProxies, customProxyNames, customGroup } = buildCustomGroup(filteredProxies);
 
-  const generatedRegionGroups = ruleOptionsEnable.极简国内外分流模式
+  const generatedNodeGroups = ruleOptionsEnable.极简国内外分流模式
     ? []
-    : buildRegionGroups(filteredProxies, customProxies);
+    : buildNodeGroups(filteredProxies, customProxies);
 
   const {
     globalGroup,
@@ -2196,7 +2196,7 @@ function main(config) {
     finalRuleProviders,
     chainGroup,
     directGroup,
-  } = buildFunctionalGroups(filteredProxies, generatedRegionGroups, { customProxyNames, customGroup });
+  } = buildFunctionalGroups(filteredProxies, generatedNodeGroups, { customProxyNames, customGroup });
 
   const { dns, hosts, proxies: mappedProxies } = buildDnsAndHostsConfig(config, filteredProxies);
 
@@ -2206,7 +2206,7 @@ function main(config) {
   newConfig['rules'] = [
     ...priorityRules,
     ...prefixRules,
-    ...(ruleOptionsEnable.屏蔽代理QUIC流量 ? blockForeignQuic : []),
+    ...(ruleOptionsEnable.屏蔽代理QUIC流量 ? blockForeignQuicRules : []),
     ...functionalRules,
     'RULE-SET,geolocation-!cn,默认代理',
     'RULE-SET,cn_ip,直连',
@@ -2257,7 +2257,7 @@ function main(config) {
     ...(customGroup ? [customGroup] : []),
     ...(chainGroup ? [chainGroup] : []),
     directGroup,
-    ...generatedRegionGroups,
+    ...generatedNodeGroups,
   ];
   newConfig['rule-providers'] = finalRuleProviders;
 

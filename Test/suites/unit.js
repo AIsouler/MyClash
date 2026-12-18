@@ -4,8 +4,8 @@ const { withOptions } = require('../lib/options');
 
 /**
  * 纯函数单元测试，四个脚本共用。
- * 覆盖：matchDomainPattern / getMatchedRegions / toMatchableName / normalizeProxyName /
- *      buildCustomizeGroups / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / isIpAddress / simplifyDomainPolicy
+ * 覆盖：matchDomainPattern / getMatchedNodeGroups / toMatchableName / normalizeProxyName /
+ *      buildCustomGroup / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / isIpAddress / simplifyDomainPolicy
  */
 function runUnitTests(h, api) {
   h.section('单元测试 · matchDomainPattern（域名规则匹配）');
@@ -28,8 +28,8 @@ function runUnitTests(h, api) {
     }
   });
 
-  h.section('单元测试 · getMatchedRegions（地区匹配）');
-  const matched = (name) => api.getMatchedRegions(name).map((r) => r.name);
+  h.section('单元测试 · getMatchedNodeGroups（地区匹配）');
+  const matched = (name) => api.getMatchedNodeGroups(name).map((r) => r.name);
   h.test('地区关键词识别：香港/日本/美国/新加坡/台湾', () => {
     const cases = [
       ['🇭🇰 香港 01', '香港'],
@@ -96,7 +96,7 @@ function runUnitTests(h, api) {
   h.test('多余空格被折叠', () => h.assertEqual(api.normalizeProxyName({ name: '日本  大阪' }).name, '🇯🇵 日本 大阪'));
   h.test('无法识别地区保持原名', () => h.assertEqual(api.normalizeProxyName({ name: '随机' }).name, '随机'));
 
-  h.section('单元测试 · buildCustomizeGroups（自定义节点组）');
+  h.section('单元测试 · buildCustomGroup（自定义节点组）');
   const mkCustomProxy = (name) => ({
     name,
     type: 'ss',
@@ -107,29 +107,26 @@ function runUnitTests(h, api) {
   });
   const custom = (...names) => names.map(mkCustomProxy);
   h.test('未配置自定义节点 → 不生成自建节点组', () => {
-    const r = api.buildCustomizeGroups([mkCustomProxy('🇭🇰 香港 01')], []);
+    const r = api.buildCustomGroup([mkCustomProxy('🇭🇰 香港 01')], []);
     h.assert(!r.customGroup, '不应生成自建节点组');
     h.assertEqual(r.customProxies.length, 0);
     h.assertEqual(r.customProxyNames.length, 0);
   });
   h.test('未与订阅节点重名 → 保持原名', () => {
-    const r = api.buildCustomizeGroups([mkCustomProxy('🇭🇰 香港 01')], custom('自建独享'));
+    const r = api.buildCustomGroup([mkCustomProxy('🇭🇰 香港 01')], custom('自建独享'));
     h.assertDeep(r.customProxyNames, ['自建独享']);
   });
   h.test('前缀后仍重名 → 继续加前缀直至唯一（国旗在前且无多余空格）', () => {
-    const r = api.buildCustomizeGroups(
-      [mkCustomProxy('🇭🇰 香港 01'), mkCustomProxy('🇭🇰 自建-香港 01')],
-      custom('香港 01'),
-    );
+    const r = api.buildCustomGroup([mkCustomProxy('🇭🇰 香港 01'), mkCustomProxy('🇭🇰 自建-香港 01')], custom('香港 01'));
     h.assertDeep(r.customProxyNames, ['🇭🇰 自建-自建-香港 01']);
   });
   h.test('未启用链式代理：不添加 dialer-proxy', () => {
-    const r = api.buildCustomizeGroups([], custom('自建独享'));
+    const r = api.buildCustomGroup([], custom('自建独享'));
     h.assert(!('dialer-proxy' in r.customProxies[0]), '未启用链式代理时不应添加 dialer-proxy');
   });
   h.test('链式代理启用但未配置自定义节点 → 抛错', () =>
     withOptions(api, { 链式代理: true }, () =>
-      h.assertThrows(() => api.buildCustomizeGroups([], []), /启用失败，请在脚本中添加自定义节点后尝试/),
+      h.assertThrows(() => api.buildCustomGroup([], []), /启用失败，请在脚本中添加自定义节点后尝试/),
     ),
   );
 
