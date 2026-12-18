@@ -515,6 +515,79 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       'https://private.example.org/dns-query?tag=doh.pub',
     ]);
   });
+  // ---------------- dns_test.yaml 七组场景 ----------------
+  const dnsTestServer = (out, name) => out.proxies.find((p) => p.name === name).server;
+  const private1 = 'https://private.example_1.com/dns-query';
+  const private2 = 'https://private.example_2.com/dns-query';
+
+  h.test('dns_test 场景一：存在私有 DNS 且无本地回环 → 私有 DNS 按节点写入 policy', () => {
+    const out = api.main(fx.dnsHostsTestSubscriptions().case1);
+    h.assertEqual(dnsTestServer(out, 'node_1'), 'fake.example_1.com');
+    h.assertEqual(dnsTestServer(out, 'node_2'), 'fake.example_2.com');
+    h.assertEqual(dnsTestServer(out, 'node_3'), 'fake.example_3.com');
+    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
+      'fake.example_1.com': [private1, private2],
+      'fake.example_2.com': [private1, private2],
+      'fake.example_3.com': [private1, private2],
+    });
+  });
+  h.test('dns_test 场景二：存在本地回环且 hosts 映射节点域名 → 映射域名改写为域名，映射 IP 改写为 IP', () => {
+    const out = api.main(fx.dnsHostsTestSubscriptions().case2);
+    h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+    h.assertEqual(dnsTestServer(out, 'node_2'), 'real.example_2.com');
+    h.assertEqual(dnsTestServer(out, 'node_3'), '1.2.3.4');
+    h.assert(!('proxy-server-nameserver-policy' in out.dns), '无私有 DNS 时不应生成 policy');
+  });
+  h.test('dns_test 场景三：本地回环触发改写 + hosts 映射 → 改写后域名写入 nameserver 私有 DNS', () => {
+    const out = api.main(fx.dnsHostsTestSubscriptions().case3);
+    h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+    h.assertEqual(dnsTestServer(out, 'node_2'), 'real.example_2.com');
+    h.assertEqual(dnsTestServer(out, 'node_3'), 'real.example_3.com');
+    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
+      'real.example_1.com': [private1, private2],
+      'real.example_2.com': [private1, private2],
+      'real.example_3.com': [private1, private2],
+    });
+  });
+  h.test('dns_test 场景四：本地策略 + 远程私有策略 + hosts 映射 → 仅保留非本地私有策略', () => {
+    const out = api.main(fx.dnsHostsTestSubscriptions().case4);
+    h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+    h.assertEqual(dnsTestServer(out, 'node_2'), 'fake.example_2.com');
+    h.assertEqual(dnsTestServer(out, 'node_3'), 'fake.example_3.com');
+    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
+      'fake.example_2.com': [private1, private2],
+    });
+  });
+  h.test('dns_test 场景五：psn 与 policy 均指向本地回环 + hosts 映射 → 全部使用 nameserver 私有 DNS', () => {
+    const out = api.main(fx.dnsHostsTestSubscriptions().case5);
+    h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+    h.assertEqual(dnsTestServer(out, 'node_2'), 'real.example_2.com');
+    h.assertEqual(dnsTestServer(out, 'node_3'), 'real.example_3.com');
+    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
+      'real.example_1.com': [private1, private2],
+      'real.example_2.com': [private1, private2],
+      'real.example_3.com': [private1, private2],
+    });
+  });
+  h.test('dns_test 场景六：policy 部分节点指向本地回环 → 使用 nameserver 与 psn 合并后的私有 DNS', () => {
+    const out = api.main(fx.dnsHostsTestSubscriptions().case6);
+    h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+    h.assertEqual(dnsTestServer(out, 'node_2'), 'fake.example_2.com');
+    h.assertEqual(dnsTestServer(out, 'node_3'), 'fake.example_3.com');
+    h.assertDeep(out.dns['proxy-server-nameserver-policy'], {
+      'real.example_1.com': [private2, private1],
+      'fake.example_2.com': [private2, private1],
+      'fake.example_3.com': [private2, private1],
+    });
+  });
+  h.test('dns_test 场景七：仅存在 hosts 映射 → 映射域名改写为域名，映射 IP 改写为 IP', () => {
+    const out = api.main(fx.dnsHostsTestSubscriptions().case7);
+    h.assertEqual(dnsTestServer(out, 'node_1'), 'real.example_1.com');
+    h.assertEqual(dnsTestServer(out, 'node_2'), 'real.example_2.com');
+    h.assertEqual(dnsTestServer(out, 'node_3'), '1.2.3.4');
+    h.assert(!('proxy-server-nameserver-policy' in out.dns), '无私有 DNS 时不应生成 policy');
+  });
+
   h.test('无 dns/hosts 输入时生成默认配置', () => {
     const cfg = fx.typicalSubscription();
     delete cfg.dns;

@@ -348,6 +348,120 @@ function homeBroadbandSubscription() {
   };
 }
 
+/** Test/dns_test.yaml 中的七组 DNS 与 hosts 覆写场景（仅保留测试所需字段） */
+function dnsHostsTestSubscriptions() {
+  const proxies = () => [
+    { name: 'node_1', server: 'fake.example_1.com' },
+    { name: 'node_2', server: 'fake.example_2.com' },
+    { name: 'node_3', server: 'fake.example_3.com' },
+  ];
+
+  const baseDns = () => ({
+    enable: true,
+    'use-hosts': true,
+    listen: '127.0.0.1:7846',
+    'default-nameserver': ['223.5.5.5'],
+  });
+
+  const hostsAllDomain = () => ({
+    'fake.example_1.com': 'real.example_1.com',
+    'fake.example_2.com': 'real.example_2.com',
+    'fake.example_3.com': 'real.example_3.com',
+  });
+
+  return {
+    // 测试一：存在私有DNS且无本地回环
+    case1: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['223.5.5.5'],
+        'proxy-server-nameserver': [
+          'https://private.example_1.com/dns-query',
+          'https://private.example_2.com/dns-query',
+        ],
+      },
+      proxies: proxies(),
+    },
+    // 测试二：存在本地回环且hosts映射节点域名（含映射为 IP）
+    case2: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['223.5.5.5'],
+        'proxy-server-nameserver': ['udp://127.0.0.1:7846'],
+      },
+      hosts: {
+        'fake.example_1.com': 'real.example_1.com',
+        'fake.example_2.com': 'real.example_2.com',
+        'fake.example_3.com': '1.2.3.4',
+      },
+      proxies: proxies(),
+    },
+    // 测试三：存在本地回环且hosts映射节点域名，并且存在私有DNS
+    case3: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['223.5.5.5', 'https://private.example_1.com/dns-query', 'https://private.example_2.com/dns-query'],
+        'proxy-server-nameserver': ['udp://127.0.0.1:7846'],
+      },
+      hosts: hostsAllDomain(),
+      proxies: proxies(),
+    },
+    // 测试四：proxy-server-nameserver-policy存在本地回环且hosts映射节点域名，且存在指向私有DNS的策略
+    case4: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['223.5.5.5'],
+        'proxy-server-nameserver': ['223.5.5.5'],
+        'proxy-server-nameserver-policy': {
+          'fake.example_1.com': ['udp://127.0.0.1:7846'],
+          'fake.example_2.com': ['https://private.example_1.com/dns-query', 'https://private.example_2.com/dns-query'],
+        },
+      },
+      hosts: { 'fake.example_1.com': 'real.example_1.com' },
+      proxies: proxies(),
+    },
+    // 测试五：proxy-server-nameserver-policy和proxy-server-nameserver都存在本地回环且hosts映射节点域名，且存在私有DNS
+    case5: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['https://private.example_1.com/dns-query', 'https://private.example_2.com/dns-query'],
+        'proxy-server-nameserver': ['udp://127.0.0.1:7846'],
+        'proxy-server-nameserver-policy': {
+          'fake.example_1.com': ['udp://127.0.0.1:7846'],
+        },
+      },
+      hosts: hostsAllDomain(),
+      proxies: proxies(),
+    },
+    // 测试六：节点域名策略部分节点指向本地回环且hosts映射节点域名，节点域名解析器和域名解析器都存在私有DNS
+    case6: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['https://private.example_2.com/dns-query'],
+        'proxy-server-nameserver': ['https://private.example_1.com/dns-query'],
+        'proxy-server-nameserver-policy': {
+          'fake.example_1.com': ['udp://127.0.0.1:7846'],
+        },
+      },
+      hosts: { 'fake.example_1.com': 'real.example_1.com' },
+      proxies: proxies(),
+    },
+    // 测试七：仅存在hosts映射
+    case7: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['223.5.5.5'],
+      },
+      hosts: {
+        'fake.example_1.com': 'real.example_1.com',
+        'fake.example_2.com': 'real.example_2.com',
+        'fake.example_3.com': '1.2.3.4',
+      },
+      proxies: proxies(),
+    },
+  };
+}
+
 module.exports = {
   typicalSubscription,
   minimalSubscription,
@@ -358,5 +472,6 @@ module.exports = {
   nowhereBackendSubscription,
   invisibleCharsSubscription,
   homeBroadbandSubscription,
+  dnsHostsTestSubscriptions,
   withInvisibleChars,
 };
