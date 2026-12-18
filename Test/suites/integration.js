@@ -820,6 +820,16 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       );
     });
   });
+  h.test('地区开关缺省（未配置键）→ 视为关闭，与分流组开关语义一致', () =>
+    withOptions(api, { 香港: undefined }, () => {
+      const out = api.main(fx.typicalSubscription());
+      h.assert(!groupByName(out['proxy-groups'], '香港'), '缺省地区开关不应生成对应地区组');
+      h.assert(
+        groupByName(out['proxy-groups'], '其他节点').proxies.includes('🇭🇰 香港 01 | 中转'),
+        '缺省关闭地区的节点应归入其他节点',
+      );
+    }),
+  );
   // 开关顺序由脚本自身的 ruleOptionsEnable 决定，与引擎无关，所有脚本共用
   h.test('地区开关顺序：ruleOptionsEnable 键顺序', () => {
     const keys = Object.keys(api.ruleOptionsEnable);

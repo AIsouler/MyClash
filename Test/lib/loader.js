@@ -23,14 +23,11 @@ const EXPORT_SUFFIX = `
   toMatchableName,
   normalizeProxyName,
   fixDialerProxy,
+  buildCustomizeGroups,
   ruleOptionsEnable,
   // concord 版已移除 Bettbox 适配；缺失时导出 null，避免整份脚本加载失败
   Compatible_With_Bettbox: typeof Compatible_With_Bettbox === 'undefined' ? null : Compatible_With_Bettbox
-};
-// buildCustomizeGroups 并非所有脚本版本都提供，缺失时保持导出不报错
-if (typeof buildCustomizeGroups !== 'undefined') {
-  module.exports.buildCustomizeGroups = buildCustomizeGroups;
-}`;
+};`;
 
 /**
  * 加载指定覆写脚本，返回其导出的符号。

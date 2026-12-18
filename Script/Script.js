@@ -580,13 +580,6 @@ function filterAndNormalizeProxies(config) {
   const filterHighRateProxiesEnabled = ruleOptionsEnable.过滤高倍率节点;
   const filterNonRegionProxiesEnabled = ruleOptionsEnable.过滤非地区节点;
 
-  const lowRateRegex = filterLowRateProxiesEnabled
-    ? rateRegionDefinitions.find((r) => r.name === lowRateRegionName)?.regex
-    : null;
-  const highRateRegex = filterHighRateProxiesEnabled
-    ? rateRegionDefinitions.find((r) => r.name === highRateRegionName)?.regex
-    : null;
-
   const originalProxies = config.proxies || [];
 
   const filteredRawProxies = originalProxies.filter((proxy) => {
@@ -594,12 +587,16 @@ function filterAndNormalizeProxies(config) {
     if (type === 'direct' || type === 'reject' || type === 'rematch') return false;
 
     const matchableName = toMatchableName(proxy.name);
+    const matchedRegions = getMatchedRegions(proxy.name);
+    const isRateFiltered =
+      (filterLowRateProxiesEnabled && matchedRegions.some((region) => region.name === lowRateRegionName)) ||
+      (filterHighRateProxiesEnabled && matchedRegions.some((region) => region.name === highRateRegionName));
 
-    if (lowRateRegex?.test(matchableName) || highRateRegex?.test(matchableName)) return false;
+    if (isRateFiltered) return false;
 
     if (!filterNonRegionProxiesEnabled) return true;
 
-    const isRegionProxy = getMatchedRegions(proxy.name).some((region) => regionDefinitions.includes(region));
+    const isRegionProxy = matchedRegions.some((region) => regionDefinitions.includes(region));
 
     return isRegionProxy || !excludeFilter.test(matchableName);
   });
@@ -681,7 +678,14 @@ function buildRegionGroups(filteredProxies, customProxies) {
   const generateRateGroupEnabled = ruleOptionsEnable.生成高低倍率组;
   const generateHomeGroupEnabled = ruleOptionsEnable.生成家宽节点组;
 
-  const isRegionGroupEnabled = (region) => ruleOptionsEnable[region.name] !== false;
+  // 开关统一按真值语义：缺省/未定义视为关闭，与分流组开关保持一致
+  const isRegionEnabled = (region) => Boolean(ruleOptionsEnable[region.name]);
+  const isGroupEnabled = (region) =>
+    regionDefinitions.includes(region)
+      ? isRegionEnabled(region)
+      : rateRegionDefinitions.includes(region)
+        ? generateRateGroupEnabled
+        : generateHomeGroupEnabled;
 
   const regionGroups = Object.fromEntries(allRegionDefinitions.map(({ name }) => [name, []]));
   const otherProxies = [];
@@ -689,7 +693,7 @@ function buildRegionGroups(filteredProxies, customProxies) {
   for (const proxy of [...filteredProxies, ...customProxies]) {
     const matchedRegions = getMatchedRegions(proxy.name);
     const isRegionProxy = matchedRegions.some(
-      (region) => regionDefinitions.includes(region) && isRegionGroupEnabled(region),
+      (region) => regionDefinitions.includes(region) && isRegionEnabled(region),
     );
 
     for (const region of matchedRegions) {
@@ -702,13 +706,7 @@ function buildRegionGroups(filteredProxies, customProxies) {
   }
 
   const generatedRegionGroups = allRegionDefinitions
-    .filter(
-      (r) =>
-        regionGroups[r.name].length > 0 &&
-        isRegionGroupEnabled(r) &&
-        (generateRateGroupEnabled || !rateRegionDefinitions.includes(r)) &&
-        (generateHomeGroupEnabled || !homeRegionDefinitions.includes(r)),
-    )
+    .filter((r) => regionGroups[r.name].length > 0 && isGroupEnabled(r))
     .flatMap((r) => createRegionGroup(r.name, r.icon, regionGroups[r.name]));
 
   if (otherProxies.length > 0) {
@@ -807,8 +805,6 @@ function buildFunctionalGroups(filteredProxies, generatedRegionGroups, customize
 
   if (minimalModeEnabled) {
     const autoSelectGroupEnabled = ruleOptionsEnable.自动选择;
-
-    const finalRuleProviders = { ...baseRuleProviders };
 
     const defaultGroup = {
       ...selectBaseOption,
