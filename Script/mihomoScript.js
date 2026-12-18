@@ -2003,21 +2003,13 @@ function isLocalListenTarget(target, listen) {
 }
 
 /**
- * 判断单个 DNS 是否指向本地 listen 监听（解析后复用 isLocalListenTarget）
- */
-function isLocalListenDns(dns, listen) {
-  if (dns == null) return false;
-
-  return isLocalListenTarget(parseDnsAddress(dns), listen);
-}
-
-/**
- * 判断 policy 条目的 DNS 是否为「有且仅有一条且指向本地监听」，用于改写判定
+ * 判断 policy 条目的 DNS 配置是否「有且仅有一条且指向本地 listen 监听」，用于 hosts 改写判定
  */
 function isSingleLocalListenDns(dnsValue, listen) {
   const dnsList = toDnsList(dnsValue);
+  if (dnsList.length !== 1) return false;
 
-  return dnsList.length === 1 && isLocalListenDns(dnsList[0], listen);
+  return isLocalListenTarget(parseDnsAddress(dnsList[0]), listen);
 }
 
 /**
@@ -2049,7 +2041,7 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
   );
   const isOriginalProxyDomain = createDomainMatcher(originalProxyDomains);
 
-  const shouldRewriteByPsn = proxyServerNameservers.length === 1 && isLocalListenDns(proxyServerNameservers[0], listen);
+  const shouldRewriteByPsn = isSingleLocalListenDns(proxyServerNameservers, listen);
 
   const shouldRewriteByPolicy = policyEntries.some(
     ([domain, dns]) => isOriginalProxyDomain(domain) && isSingleLocalListenDns(dns, listen),
@@ -2099,7 +2091,7 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
     const dnsList = toDnsList(dns)
       .map(stripDnsSuffix)
       .filter((item) => item.length > 0);
-    if (dnsList.length === 0 || dnsList.some((item) => isLocalListenDns(item, listen))) continue;
+    if (dnsList.length === 0 || dnsList.some((item) => isLocalListenTarget(parseDnsAddress(item), listen))) continue;
 
     nodeDomainPolicies[domain] = Array.isArray(dns) ? dnsList : dnsList[0];
   }
