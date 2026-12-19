@@ -108,7 +108,7 @@ function runUnitTests(h, api) {
   const custom = (...names) => names.map(mkCustomProxy);
   h.test('未配置自定义节点 → 不生成自建节点组', () => {
     const r = api.buildCustomGroup([mkCustomProxy('🇭🇰 香港 01')], []);
-    h.assert(!r.customGroup, '不应生成自建节点组');
+    h.assert(!r.customNodeGroup, '不应生成自建节点组');
     h.assertEqual(r.customProxies.length, 0);
     h.assertEqual(r.customProxyNames.length, 0);
   });

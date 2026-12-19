@@ -133,15 +133,15 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     const out = api.main(cfg);
     const policy = out.dns['proxy-server-nameserver-policy'];
     // 未改写的多个 example.com 节点共享 DNS，策略应压缩为后缀规则
-    const privateDNS = policy['.example.com'];
-    h.assert(privateDNS.includes('https://private.example-dns.com/dns-query#DIRECT'), '应规范化 #direct 后缀');
+    const privateDns = policy['.example.com'];
+    h.assert(privateDns.includes('https://private.example-dns.com/dns-query#DIRECT'), '应规范化 #direct 后缀');
     h.assertEqual(
-      privateDNS.filter((dns) => dns === 'https://private.example-dns.com/dns-query#DIRECT').length,
+      privateDns.filter((dns) => dns === 'https://private.example-dns.com/dns-query#DIRECT').length,
       1,
       '规范化后的重复 DNS 应去重',
     );
     h.assert(
-      privateDNS.includes('https://private-proxy.example-dns.com/dns-query'),
+      privateDns.includes('https://private-proxy.example-dns.com/dns-query'),
       '非 direct 后缀（#PROXY）应被剥离',
     );
     // hk1.example.com 被 hosts 映射为 IP（10.0.0.1），IP 类型的 server 不进入 policy
