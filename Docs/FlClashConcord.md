@@ -11,7 +11,7 @@
 
 > [!IMPORTANT]
 >
-> 使用前先确认内核：在 FlClash 的「设置 → 关于」或「核心状态」处看内核信息。显示 `concord` 用本文的 concord 版本；仍显示 `mihomo` 请继续用 [mihomoScript.js](../Script/mihomoScript.js) / [Script.js](../Script/Script.js)，两套文件不要混用。
+> 使用前先确认内核：在 FlClash 的「设置 → 关于」或「核心状态」处看内核信息。显示 `concord` 用本文的 concord 版本；仍显示 `mihomo` 请继续用 [mihomoScript.js](../Script/mihomoScript.js) / [mihomoScriptLite.js](../Script/mihomoScriptLite.js)，两套文件不要混用。
 
 ---
 
@@ -170,7 +170,7 @@ concord -t -c config.yaml
 
 **想回到 mihomo**
 
-把配置里的脚本换回 `mihomoScript.js` / `Script.js`，或导入 `mihomoConfig.yaml` 即可，两套文件互不影响。
+把配置里的脚本换回 `mihomoScript.js` / `mihomoScriptLite.js`，或导入 `mihomoConfig.yaml` 即可，两套文件互不影响。
 
 **规则集 / 图标加载慢**
 

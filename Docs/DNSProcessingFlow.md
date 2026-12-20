@@ -2,7 +2,7 @@
 
 对应代码：`buildDnsAndHostsConfig()`。
 
-四个脚本这段逻辑只有一处差别：`Script/Script.js` 与 `Script/concordScriptLite.js` 完全相同；`Script/concordScript.js` 与 `Script/mihomoScript.js` 在「非极简模式且开启 FCM」时会多一条 `rule-set:googlefcm`（多出来的 `minimalModeEnabled` 只服务于这个开关）。
+四个脚本这段逻辑只有一处差别：`Script/mihomoScriptLite.js` 与 `Script/concordScriptLite.js` 完全相同；`Script/concordScript.js` 与 `Script/mihomoScript.js` 在「非极简模式且开启 FCM」时会多一条 `rule-set:googlefcm`（多出来的 `minimalModeEnabled` 只服务于这个开关）。
 
 图里三个词：
 

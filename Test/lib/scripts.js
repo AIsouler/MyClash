@@ -12,8 +12,8 @@
  */
 const SCRIPTS = [
   {
-    file: 'Script/Script.js',
-    label: '精简版 Script.js',
+    file: 'Script/mihomoScriptLite.js',
+    label: '精简版 mihomoScriptLite.js',
     suites: ['node', 'quickjs'],
     meta: {
       regions: ['香港', '日本', '美国', '新加坡', '台湾'],

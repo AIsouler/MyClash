@@ -26,7 +26,7 @@
 | 统一化矢量（对外提供的就是这套） | `Icons/svg/<Name>.svg`                                                                                                                                                                                                       |
 | 命名                             | PascalCase、无下划线/连字符；png 与 svg **同名一一对应**（当前 43 对）                                                                                                                                                       |
 | 引用格式                         | `https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/<Name>.svg`；**JS 脚本里前缀已提为 `iconBaseUrl`**，写成 `` `${iconBaseUrl}<Name>.svg` ``；YAML 不支持变量，仍写全量                                         |
-| 引用位置                         | `Script/mihomoScript.js`（45）、`Script/Script.js`（24）、`Config/mihomoConfig.yaml`（37）、`Config/mihomoConfigLite.yaml`（18）（共 124 处）                                                                                |
+| 引用位置                         | `Script/mihomoScript.js`（45）、`Script/mihomoScriptLite.js`（24）、`Config/mihomoConfig.yaml`（37）、`Config/mihomoConfigLite.yaml`（18）（共 124 处）                                                                      |
 | 规则集引用                       | 脚本里已提为 `const ruleSetBaseUrl`（`…/gh/appshubcc/bett-rules@meta/geo/`），写成 `` `${ruleSetBaseUrl}geosite/<name>.mrs` ``；`path-in-bundle` 是包内本地路径，与之无关；当前所有规则集都走这个前缀，无第三方全量 URL 例外 |
 | 回归测试                         | `pnpm test`（= `node Test/run-tests.js`，改过脚本必跑；含 Node 单元/集成测试与 QuickJS 实跑 `main()`）                                                                                                                     |
 
@@ -869,13 +869,13 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 - ⚠️ **策略组图标只认 `serviceConfigs` 里的 `icon` 字段**：只有在 `serviceConfigs`（含展开进来的 `regionServiceConfigs` 地区组条目）里定义了 `icon`，Bettbox 的图形化界面才会显示该策略组的图标。`createNodeGroup` 用 `regionDefinitions` 的 `icon` 生成的组对象、以及 `regionDefinitions` 自身的 `icon`，都不负责 GUI 显示。因此 `regionServiceConfigs` 的 `icon: region.icon` 即使没有 JS 代码读取，也**不是死代码，禁止删除**。
 - **页面层级由 `Compatible_With_Bettbox.policyGroupOptions` 决定**：该数组来自 `serviceConfigs.map((svc) => svc.name)`。只有列在其中的策略组会显示在**二级页面**；没有列进去的策略组一律显示在**三级页面**。新增/删除策略组时要同步考虑它应该出现在哪一层。
 - 对照（本次确属死代码、已删除）：`regionServiceConfigs.baseOption` 无任何读取点——地区组由 `buildNodeGroups → createNodeGroup` 独立构建并直接使用 `selectBaseOption`，且这些条目会被 `serviceConfigs.filter((svc) => !svc.isRegionGroup)` 排除，到不了消费 `svc.baseOption` 的分流组循环。
-- **concord 版例外（2026-12-14，用户要求）**：`concordScript.js` / `concordScriptLite.js` 已移除 Bettbox 适配——不再声明 `Compatible_With_Bettbox` / `policyGroupOptions` / `regionServiceConfigs`，`serviceConfigs` 只保留基础组与分流组，`buildFunctionalGroups` 直接遍历 `serviceConfigs`；`ruleOptionsEnable` 及所有分支逻辑保持不变。本节第 1、2 条只约束 mihomo 版（`Script.js` / `mihomoScript.js`），不要把上述字段加回 concord 版。
+- **concord 版例外（2026-12-14，用户要求）**：`concordScript.js` / `concordScriptLite.js` 已移除 Bettbox 适配——不再声明 `Compatible_With_Bettbox` / `policyGroupOptions` / `regionServiceConfigs`，`serviceConfigs` 只保留基础组与分流组，`buildFunctionalGroups` 直接遍历 `serviceConfigs`；`ruleOptionsEnable` 及所有分支逻辑保持不变。本节第 1、2 条只约束 mihomo 版（`mihomoScriptLite.js` / `mihomoScript.js`），不要把上述字段加回 concord 版。
 
 ---
 
 ## 11. 脚本变量命名规范（`Script/`）
 
-适用于 `Script/Script.js`、`Script/mihomoScript.js`、`Script/concordScript.js`、`Script/concordScriptLite.js`；四个脚本的相关命名必须同步保持一致。
+适用于 `Script/mihomoScriptLite.js`、`Script/mihomoScript.js`、`Script/concordScript.js`、`Script/concordScriptLite.js`；四个脚本的相关命名必须同步保持一致。
 
 ### 11.1 核心术语分工
 

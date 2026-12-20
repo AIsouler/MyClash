@@ -32,7 +32,7 @@
 
 | 内核    | 适用客户端                 | 对应文件                                                                                     |
 | ------- | -------------------------- | -------------------------------------------------------------------------------------------- |
-| mihomo  | 绝大多数 mihomo 内核客户端 | `mihomoScript.js` / `Script.js`、`mihomoConfig.yaml` / `mihomoConfigLite.yaml`               |
+| mihomo  | 绝大多数 mihomo 内核客户端 | `mihomoScript.js` / `mihomoScriptLite.js`、`mihomoConfig.yaml` / `mihomoConfigLite.yaml`     |
 | Concord | FlClash 新内核             | `concordScript.js` / `concordScriptLite.js`、`concordConfig.yaml` / `concordConfigLite.yaml` |
 
 FlClash 新版已切换为 Concord 内核，Concord 不读取的参数已从 concord 版本中移除。导入步骤、可配置项以及与 mihomo 的行为差异，见 **[FlClash（Concord 内核）使用说明](/Docs/FlClashConcord.md)**。
@@ -78,10 +78,10 @@ https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/mihomoScript.js
 
 - **精简版**
 
-[Script.js](/Script/Script.js)，复制下面这个链接使用👇👇👇
+[mihomoScriptLite.js](/Script/mihomoScriptLite.js)，复制下面这个链接使用👇👇👇
 
 ```text
-https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/Script.js
+https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/mihomoScriptLite.js
 ```
 
 |                                                                                   |
