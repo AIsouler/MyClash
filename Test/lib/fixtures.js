@@ -289,7 +289,11 @@ function nowhereBackendSubscription() {
   };
 }
 
-/** 逐字符插入零宽空格 U+200B，模拟部分机场对节点名的处理 */
+/**
+ * 逐字符插入零宽空格 U+200B，模拟部分机场对节点名的处理
+ *
+ * @param {string} name 原始节点名称
+ */
 function withInvisibleChars(name) {
   return name.split('').join('\u200B');
 }

@@ -2,7 +2,19 @@
 
 const { withOptions } = require('../lib/options');
 
+/**
+ * 按名称查找策略组
+ *
+ * @param {object[]} groups 策略组列表
+ * @param {string} name 策略组名称
+ */
 const groupByName = (groups, name) => groups.find((g) => g.name === name);
+
+/**
+ * 提取代理节点名称列表
+ *
+ * @param {object[]} proxies 代理节点列表
+ */
 const proxyNames = (proxies) => proxies.map((p) => p.name);
 
 /**
@@ -12,6 +24,10 @@ const proxyNames = (proxies) => proxies.map((p) => p.name);
  * 引擎/版本的固有差异（是否注册 Bettbox 图形化界面、是否含韩国地区组等）
  * 只决定「用例是否注册」，不写进断言内部，避免出现 concord 专属副本。
  *
+ * @param {object} h 测试执行器（Harness 实例）
+ * @param {object} api 已加载脚本导出的符号集合
+ * @param {object} fx 测试订阅夹具集合
+ * @param {Function} loadScript 加载指定脚本的辅助函数
  * @param {object} script lib/scripts.js 中的脚本条目（file / label / suites / meta）
  */
 function runIntegrationTests(h, api, fx, loadScript, script) {

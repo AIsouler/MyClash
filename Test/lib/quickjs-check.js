@@ -27,7 +27,13 @@ function tryLoadQuickJS() {
   }
 }
 
-/** 在 QuickJS 上下文执行代码，返回 { ok, value, error } */
+/**
+ * 在 QuickJS 上下文执行代码，返回 { ok, value, error }
+ *
+ * @param {object} ctx QuickJS 上下文
+ * @param {string} code 待执行的 JS 代码
+ * @param {string} filename 用于错误定位的文件名
+ */
 function run(ctx, code, filename) {
   const res = ctx.evalCode(code, filename);
   if (res.error) {
@@ -46,7 +52,9 @@ function run(ctx, code, filename) {
  * 覆盖：语法解析 + 顶层执行、实际调用 main() 并校验输出结构完整。
  * 未安装 quickjs-emscripten 时跳过（不记入通过/失败）。
  *
- * @param {object} opts { harness, fixtures }
+ * @param {object} opts 运行上下文
+ * @param {object} opts.harness 测试执行器（Harness 实例）
+ * @param {object} opts.fixtures 测试订阅夹具集合
  */
 async function runQuickJSChecks({ harness, fixtures }) {
   const quickjs = tryLoadQuickJS();

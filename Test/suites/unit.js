@@ -7,6 +7,9 @@ const { withOptions } = require('../lib/options');
  * 覆盖：matchDomainPattern / getMatchedNodeGroups / toMatchableName / normalizeProxyName /
  *      buildCustomGroup / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / isIpAddress /
  *      isLoopbackHost / isCommonDns / simplifyDomainPolicy
+ *
+ * @param {object} h 测试执行器（Harness 实例）
+ * @param {object} api 已加载脚本导出的符号集合
  */
 function runUnitTests(h, api) {
   h.section('单元测试 · matchDomainPattern（域名规则匹配）');

@@ -15,6 +15,7 @@
 | 改策略组 / Bettbox 显示   | §10 Bettbox 图形化界面约定          |
 | 校验与收尾                | §7 校验方法、§8 环境与踩坑          |
 | 改脚本变量 / 函数命名      | §11 脚本变量命名规范                |
+| 写 / 改函数注释           | §12 函数注释规范                    |
 
 ---
 
@@ -910,3 +911,19 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
   - `commonDnsKeywords`：域名关键字数组，保留对应服务商来源注释；匹配时忽略大小写。
 - 同一含义在四个脚本中保持同名；重命名导出给测试使用的符号时，必须同步更新 `Test/lib/loader.js` 与 `Test/suites/` 引用。
 - 改完统一跑 `npx prettier --check "Script/*.js" "Test/suites/*.js"` 与 `npm test`。
+
+---
+
+## 12. 函数注释规范（`Script/`、`Test/`）
+
+- **每个函数都必须在上方写简要的中文注释**：包括函数声明、类方法、具名箭头辅助函数；用标准 JSDoc（`/** ... */`）说明函数用途，无参函数也不能省略。
+- **每个参数都要在注释中注明**：使用标准 `@param {类型} 参数名 说明`，参数顺序与签名一致；可选参数或带默认值的参数写成 `@param {类型} [参数名=默认值] 说明`。
+  ```js
+  /**
+   * 过滤并标准化节点
+   *
+   * @param {object} config 机场订阅原始配置
+   * @param {object[]} [customProxyList=customProxyConfigs] 自定义节点列表
+   */
+  function filterAndNormalizeProxies(config, customProxyList = customProxyConfigs) {}
+  ```

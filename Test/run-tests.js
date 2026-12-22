@@ -14,7 +14,13 @@ const runAll = !ARGS.has('--node') && !ARGS.has('--quickjs');
 const shouldRunNode = runAll || ARGS.has('--node');
 const shouldRunQuickJS = runAll || ARGS.has('--quickjs');
 
-/** 打印一份覆写结果概览，便于快速确认输出规模 */
+/**
+ * 打印一份覆写结果概览，便于快速确认输出规模
+ *
+ * @param {object} api 已加载脚本导出的符号集合（含 main）
+ * @param {string} label 脚本显示名称
+ * @param {object} meta 脚本元信息（regions 为支持的地区组名称列表）
+ */
 function printDemo(api, label, meta) {
   try {
     const out = api.main(fx.typicalSubscription());

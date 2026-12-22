@@ -795,6 +795,8 @@ const invisibleCharsRegex = /[\u00AD\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-
 
 /**
  * 取节点名「可用于匹配」的形式：剥离零宽/不可见字符
+ *
+ * @param {string} name 节点原始名称（非字符串原样返回）
  */
 function toMatchableName(name) {
   return typeof name === 'string' ? name.replace(invisibleCharsRegex, '') : name;
@@ -804,6 +806,12 @@ function toMatchableName(name) {
  * 节点匹配缓存，避免重复执行正则
  */
 const nodeGroupMatchCache = new Map();
+
+/**
+ * 获取节点名命中的节点组定义列表（带缓存）
+ *
+ * @param {string} proxyName 节点名称
+ */
 function getMatchedNodeGroups(proxyName) {
   if (nodeGroupMatchCache.has(proxyName)) {
     return nodeGroupMatchCache.get(proxyName);
@@ -816,10 +824,14 @@ function getMatchedNodeGroups(proxyName) {
   return matchedNodeGroups;
 }
 
+// 国旗 emoji（两个区域指示符）
+const flagRegex = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
+
 /**
  * 标准化节点名称：补全地区国旗、折叠多余空格，并预缓存匹配结果
+ *
+ * @param {object} proxy 代理节点配置对象（需含 name 字段）
  */
-const flagRegex = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
 function normalizeProxyName(proxy) {
   const originalName = proxy.name;
 
@@ -842,6 +854,10 @@ function normalizeProxyName(proxy) {
 
 /**
  * 修复 dialer-proxy 引用：目标被重命名则更新，被移除或不存在则删除引用
+ *
+ * @param {object} proxy 代理节点配置对象
+ * @param {Map<string, string>} renameMap 旧名称到标准化后新名称的映射
+ * @param {Set<string>} normalizedProxyNames 标准化后仍保留的节点名称集合
  */
 function fixDialerProxy(proxy, renameMap, normalizedProxyNames) {
   const target = proxy['dialer-proxy'];
@@ -875,6 +891,8 @@ function getIpVersionPreference() {
 
 /**
  * 过滤并标准化节点：剔除内置/信息节点、按配置过滤、去重、修复 dialer-proxy 引用，空列表时抛错
+ *
+ * @param {object} config 机场订阅原始配置（读取 proxies 列表）
  */
 function filterAndNormalizeProxies(config) {
   nodeGroupMatchCache.clear();
@@ -944,6 +962,10 @@ function filterAndNormalizeProxies(config) {
 
 /**
  * 构建节点策略组（地区/倍率/家宽/其他），可附带自动选择组与智能选择（Smart）组
+ *
+ * @param {string} name 策略组名称
+ * @param {string} icon 策略组图标 URL
+ * @param {string[]} proxies 组内代理节点名称列表
  */
 function createNodeGroup(name, icon, proxies) {
   const generateAutoSelectEnabled = ruleOptionsEnable.生成地区自动选择组;
@@ -987,6 +1009,9 @@ function createNodeGroup(name, icon, proxies) {
 
 /**
  * 将节点按地区/倍率/家宽归类，构建地区、倍率、家宽策略组与“其他节点”组
+ *
+ * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表
+ * @param {object[]} customProxies 标准化后的自定义节点列表
  */
 function buildNodeGroups(filteredProxies, customProxies) {
   const generateRateGroupEnabled = ruleOptionsEnable.生成高低倍率组;
@@ -1038,6 +1063,9 @@ function buildNodeGroups(filteredProxies, customProxies) {
  * 处理自定义节点：标准化名称、与订阅节点重名时添加“自建-”前缀、内部去重，
  * 并构建“自建节点”策略组。
  * 自定义节点不参与订阅节点过滤，也不参与 hosts 改写及 DNS 域名处理。
+ *
+ * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表（用于重名判断）
+ * @param {object[]} [customProxyList=customProxyConfigs] 自定义节点配置列表，默认取脚本顶部的静态配置
  */
 function buildCustomGroup(filteredProxies, customProxyList = customProxyConfigs) {
   const chainEnabled = ruleOptionsEnable.链式代理;
@@ -1088,6 +1116,10 @@ function buildCustomGroup(filteredProxies, customProxyList = customProxyConfigs)
 
 /**
  * 构建基础/分流策略组/部分节点组、GLOBAL 组与规则集，并汇总分流规则
+ *
+ * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表
+ * @param {object[]} generatedNodeGroups 已生成的地区/倍率/家宽等节点策略组列表
+ * @param {object} customInfo 自定义节点汇总信息（customProxyNames、customNodeGroup）
  */
 function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo) {
   const minimalModeEnabled = ruleOptionsEnable.极简国内外分流模式;
@@ -1602,6 +1634,8 @@ const proxyServerDns = ['114.114.114.114#DIRECT', 'tls://223.5.5.5#DIRECT', 'htt
 
 /**
  * hosts 匹配优先级：精确 > +. > . > *（同级按出现顺序）
+ *
+ * @param {string} pattern hosts 域名匹配模式
  */
 function hostSpecificity(pattern) {
   if (pattern.startsWith('+.')) return 2;
@@ -1612,6 +1646,9 @@ function hostSpecificity(pattern) {
 
 /**
  * 判断域名规则（精确/通配）是否匹配节点域名集合，忽略大小写
+ *
+ * @param {string} pattern 域名规则（精确、+. 后缀、. 后缀或 * 通配）
+ * @param {string|Set<string>} domains 节点域名集合（单个域名或集合）
  */
 function matchDomainPattern(pattern, domains) {
   pattern = pattern.toLowerCase();
@@ -1652,6 +1689,8 @@ function matchDomainPattern(pattern, domains) {
  * 预编译节点域名集合，返回「规则模式 → 是否命中」的匹配函数。
  * 精确 / `+.` / `.` 三类模式查预建集合；通配模式按「段数 + 通配位之后的固定后缀」分组后逐段比对，
  * 避免每个模式都遍历一遍整个域名集合（节点多时由 O(模式 × 域名) 降为近似 O(模式)）
+ *
+ * @param {Iterable<string>} domains 节点域名集合
  */
 function createDomainMatcher(domains) {
   const exact = new Set();
@@ -1708,6 +1747,8 @@ function createDomainMatcher(domains) {
  * 精确 / `+.` / `.` 三类按模式建索引，通配模式保底逐个比对；
  * 同类型命中时取 hosts 中靠前者，与「按优先级排序后线性查找」的结果保持一致。
  * 入参需已按 hostSpecificity 降序排列（同一键只保留最先出现的一条）
+ *
+ * @param {Array<[string, string|string[]]>} hostEntries 按 hostSpecificity 降序排列的 hosts 条目列表
  */
 function createHostFinder(hostEntries) {
   const exact = new Map();
@@ -1754,6 +1795,9 @@ function createHostFinder(hostEntries) {
  * 根据订阅 hosts 映射改写节点 server，改写后无需再复制 hosts 进新配置。
  * 支持链式映射（如 a: b、b: c 时节点 a 改写为 c）；
  * 回环映射（a: b、b: a）由内核校验拒绝，此处仅以已访问集合防御性终止
+ *
+ * @param {object[]} proxies 代理节点列表
+ * @param {object} hosts 订阅配置中的 hosts 映射
  */
 function applyHostsToProxies(proxies, hosts) {
   if (!hosts || typeof hosts !== 'object') return proxies;
@@ -1805,6 +1849,8 @@ function applyHostsToProxies(proxies, hosts) {
  * 剥离 DNS 地址的 # 策略组后缀；
  * 参数包含 direct 或 直连 时，强制改为 #DIRECT；
  * 前缀为空（如仅写了 #DIRECT）时返回空串，避免无效条目被当成私有 DNS 保留
+ *
+ * @param {string} dns 带 #策略组 后缀的 DNS 地址
  */
 function stripDnsSuffix(dns) {
   const str = String(dns);
@@ -1827,6 +1873,8 @@ function stripDnsSuffix(dns) {
 /**
  * 判断节点 server 是否为 IP 地址（IPv4 / IPv6），用于从节点域名集合中排除 IP 类型的 server。
  * 严格校验：IPv4 每段 0-255 且不允许前导零；IPv6 支持压缩写法、方括号、zone id 与内嵌 IPv4。
+ *
+ * @param {string} server 节点 server 值（IP 或域名）
  */
 function isIpAddress(server) {
   if (typeof server !== 'string') return false;
@@ -1887,6 +1935,8 @@ function isIpAddress(server) {
 
 /**
  * 简化节点域名策略：将相同 DNS 的节点域名按后缀归类，至少三段的域名可合并为 . 后缀形式
+ *
+ * @param {Object<string, string|string[]>} policy 域名到 DNS（单个或列表）的策略映射
  */
 function simplifyDomainPolicy(policy) {
   const groups = new Map();
@@ -1936,6 +1986,8 @@ function simplifyDomainPolicy(policy) {
 /**
  * IPv6 地址归一化：展开压缩写法、统一小写，便于等价比较（如 2A09:: 与 2a09:0:0:0:0:0:0:0）；
  * 非 IPv6 或非法写法原样返回
+ *
+ * @param {string} ip IPv6 地址字符串
  */
 function canonicalIp(ip) {
   if (typeof ip !== 'string' || !ip.includes(':')) return ip;
@@ -1974,6 +2026,8 @@ function canonicalIp(ip) {
 
 /**
  * 统一列表字段写法：数组原样、单值包成数组、空值忽略，并剔除空白项
+ *
+ * @param {string|string[]|null|undefined} raw 原始字段值（数组、单值或空值）
  */
 function toNonEmptyList(raw) {
   return (Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw]).filter(
@@ -1984,6 +2038,8 @@ function toNonEmptyList(raw) {
 /**
  * 解析 DNS 地址的 host 与端口，兼容 scheme / userinfo / 方括号 IPv6 / 端口 / 路径 / 查询，
  * 并忽略 #策略组后缀；未写端口时统一按 53 处理
+ *
+ * @param {string} dns DNS 地址（可带 scheme、端口、路径与 #策略组 后缀）
  */
 function parseDnsAddress(dns) {
   const value = String(dns ?? '')
@@ -2012,6 +2068,8 @@ function parseDnsAddress(dns) {
 
 /**
  * 解析 listen 值（如 127.0.0.1:7874、[::1]:7874），返回归一化后的 { host, port }
+ *
+ * @param {string} listenValue 配置中的 listen 值（如 127.0.0.1:7874、[::1]:7874）
  */
 function parseListenValue(listenValue) {
   if (typeof listenValue !== 'string') return { host: '', port: '' };
@@ -2030,6 +2088,8 @@ function parseListenValue(listenValue) {
  * 与 mihomo 判定对齐（netip.ParseAddr + Unmap + IsLoopback）：
  * - listen 的 preResolve 只精确特判 "localhost"，其余 host 必须是合法 IP；
  * 带点分 IPv4 尾部时先转成两组十六进制，使展开 / 混合压缩写法都能归一到 ::ffff:7fxx:yyyy。
+ *
+ * @param {string} host 主机名或 IP 地址（可带 zone id）
  */
 function isLoopbackHost(host) {
   if (host === 'localhost') return true;
@@ -2063,6 +2123,9 @@ function isLoopbackHost(host) {
  * 1. listen 必须写成 host:port，未写端口时一律不判定为本地监听；
  * 2. DNS 端口需与 listen 端口一致（DNS 未写端口时按 53）；
  * 3. host 与 listen 的 host 相同；或 DNS 为回环地址且 listen 为通配（0.0.0.0 / ::）或回环地址。
+ *
+ * @param {{ host: string, port: string }} target parseDnsAddress 解析出的 DNS 目标
+ * @param {{ host: string, port: string }} listen parseListenValue 解析出的本地监听地址
  */
 function isLocalListenTarget(target, listen) {
   if (!listen || listen.port.length === 0) return false;
@@ -2078,6 +2141,9 @@ function isLocalListenTarget(target, listen) {
 
 /**
  * 判断 policy 条目的 DNS 配置是否「有且仅有一条且指向本地 listen 监听」，用于 hosts 改写判定
+ *
+ * @param {string|string[]|null|undefined} dnsValue policy 条目的 DNS 配置（单个或列表）
+ * @param {{ host: string, port: string }} listen parseListenValue 解析出的本地监听地址
  */
 function isSingleLocalListenDns(dnsValue, listen) {
   const dnsList = toNonEmptyList(dnsValue);
@@ -2089,6 +2155,9 @@ function isSingleLocalListenDns(dnsValue, listen) {
 /**
  * 判断 DNS 是否应被过滤：system、本地回环地址、指向本地监听、常见公共 DNS
  * listen 为 parseListenValue 的解析结果
+ *
+ * @param {string} dns 待判断的 DNS 地址
+ * @param {{ host: string, port: string }} listen parseListenValue 解析出的本地监听地址
  */
 function isCommonDns(dns, listen) {
   const value = String(dns ?? '')
@@ -2113,6 +2182,9 @@ function isCommonDns(dns, listen) {
  * 2. proxy-server-nameserver 有且仅有一个 DNS，且该 DNS 指向本地监听（listen 需写出端口且端口一致；
  *    host 相同，或 DNS 为回环地址且 listen 为通配 0.0.0.0 / :: 或回环地址）
  * 3. 节点域名的 policy 条目有且仅有一条 DNS，且该 DNS 指向本地监听
+ *
+ * @param {object} config 机场订阅原始配置（读取 dns 与 hosts）
+ * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表
  */
 function buildDnsAndHostsConfig(config, filteredProxies) {
   const minimalModeEnabled = ruleOptionsEnable.极简国内外分流模式;
@@ -2247,6 +2319,8 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
 
 /**
  * 主入口：覆写机场订阅配置，生成完整 concord 配置
+ *
+ * @param {object} config 机场订阅原始配置
  */
 function main(config) {
   const newConfig = {};
