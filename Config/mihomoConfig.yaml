@@ -406,22 +406,6 @@ group_common_auto:
     hidden: true,
   }
 
-group_common_load:
-  &group_common_load {
-    type: load-balance,
-    interval: 600,
-    timeout: 5000,
-    max-failed-times: 3,
-    empty-fallback: REJECT,
-    url: 'https://captive.apple.com',
-    lazy: true,
-    strategy: 'sticky-sessions',
-    include-all: true,
-    exclude-type: 'direct',
-    icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/RoundRobin.svg',
-    hidden: true,
-  }
-
 # 通用代理节点组
 proxies_default:
   &proxies_default {
@@ -430,7 +414,6 @@ proxies_default:
         '默认代理',
         '手动选择',
         '自动选择',
-        '负载均衡',
         '香港',
         '日本',
         '美国',
@@ -450,7 +433,6 @@ proxies_direct:
         '默认代理',
         '手动选择',
         '自动选择',
-        '负载均衡',
         '直连',
         '香港',
         '日本',
@@ -505,7 +487,6 @@ proxy-groups:
         '家宽节点',
         '手动选择',
         '自动选择',
-        '负载均衡',
         '其他节点',
       ]
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Proxy.svg'
@@ -518,9 +499,6 @@ proxy-groups:
 
   - name: '自动选择'
     <<: *group_common_auto
-
-  - name: '负载均衡'
-    <<: *group_common_load
 
   - name: 'FCM'
     <<: [*group_common_select, *proxies_direct]

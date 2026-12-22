@@ -20,7 +20,6 @@ const ruleOptionsEnable = {
   // 基础策略组
   手动选择: true, // 是否启用手动选择策略组
   自动选择: true, // 是否启用自动选择策略组
-  负载均衡: true, // 是否启用负载均衡策略组
 
   // 以下为分流策略配置
   FCM: true, // GoogleFCM服务
@@ -366,18 +365,6 @@ const urlTestBaseOption = {
   hidden: true,
 };
 
-// load-balance策略组通用配置
-const loadBalanceBaseOption = {
-  ...groupBaseOption,
-  type: 'load-balance',
-  interval: 600,
-  lazy: true,
-  strategy: 'sticky-sessions',
-  'exclude-type': 'direct',
-  icon: `${iconBaseUrl}RoundRobin.svg`,
-  hidden: true,
-};
-
 // 定义基础策略组
 const baseGroups = [
   {
@@ -391,12 +378,6 @@ const baseGroups = [
     baseOption: urlTestBaseOption,
     includeAll: true,
     icon: `${iconBaseUrl}Auto.svg`,
-  },
-  {
-    name: '负载均衡',
-    baseOption: loadBalanceBaseOption,
-    includeAll: true,
-    icon: `${iconBaseUrl}RoundRobin.svg`,
   },
 ];
 
