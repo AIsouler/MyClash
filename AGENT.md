@@ -14,6 +14,8 @@
 | 同步命名 / URL / 引用     | §6 命名与引用                       |
 | 改策略组 / Bettbox 显示   | §10 Bettbox 图形化界面约定          |
 | 校验与收尾                | §7 校验方法、§8 环境与踩坑          |
+| 改脚本变量 / 函数命名      | §11 脚本变量命名规范                |
+| 写 / 改函数注释           | §12 函数注释规范                    |
 
 ---
 
@@ -25,7 +27,7 @@
 | 统一化矢量（对外提供的就是这套） | `Icons/svg/<Name>.svg`                                                                                                                                                                                                       |
 | 命名                             | PascalCase、无下划线/连字符；png 与 svg **同名一一对应**（当前 43 对）                                                                                                                                                       |
 | 引用格式                         | `https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/<Name>.svg`；**JS 脚本里前缀已提为 `iconBaseUrl`**，写成 `` `${iconBaseUrl}<Name>.svg` ``；YAML 不支持变量，仍写全量                                         |
-| 引用位置                         | `Script/mihomoScript.js`（45）、`Script/Script.js`（24）、`Config/mihomoConfig.yaml`（37）、`Config/mihomoConfigLite.yaml`（18）（共 124 处）                                                                                |
+| 引用位置                         | `Script/mihomoScript.js`（45）、`Script/mihomoScriptLite.js`（24）、`Config/mihomoConfig.yaml`（37）、`Config/mihomoConfigLite.yaml`（18）（共 124 处）                                                                      |
 | 规则集引用                       | 脚本里已提为 `const ruleSetBaseUrl`（`…/gh/appshubcc/bett-rules@meta/geo/`），写成 `` `${ruleSetBaseUrl}geosite/<name>.mrs` ``；`path-in-bundle` 是包内本地路径，与之无关；当前所有规则集都走这个前缀，无第三方全量 URL 例外 |
 | 回归测试                         | `pnpm test`（= `node Test/run-tests.js`，改过脚本必跑；含 Node 单元/集成测试与 QuickJS 实跑 `main()`）                                                                                                                     |
 
@@ -865,7 +867,63 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 
 2026-12-03 用户明确纠正，判「死代码」时**不能只做 JS 引用搜索**：`serviceConfigs` 是给 Bettbox 读的数据契约，部分字段只在图形化界面里被消费。
 
-- ⚠️ **策略组图标只认 `serviceConfigs` 里的 `icon` 字段**：只有在 `serviceConfigs`（含展开进来的 `regionServiceConfigs` 地区组条目）里定义了 `icon`，Bettbox 的图形化界面才会显示该策略组的图标。`createRegionGroup` 用 `regionDefinitions` 的 `icon` 生成的组对象、以及 `regionDefinitions` 自身的 `icon`，都不负责 GUI 显示。因此 `regionServiceConfigs` 的 `icon: region.icon` 即使没有 JS 代码读取，也**不是死代码，禁止删除**。
+- ⚠️ **策略组图标只认 `serviceConfigs` 里的 `icon` 字段**：只有在 `serviceConfigs`（含展开进来的 `regionServiceConfigs` 地区组条目）里定义了 `icon`，Bettbox 的图形化界面才会显示该策略组的图标。`createNodeGroup` 用 `regionDefinitions` 的 `icon` 生成的组对象、以及 `regionDefinitions` 自身的 `icon`，都不负责 GUI 显示。因此 `regionServiceConfigs` 的 `icon: region.icon` 即使没有 JS 代码读取，也**不是死代码，禁止删除**。
 - **页面层级由 `Compatible_With_Bettbox.policyGroupOptions` 决定**：该数组来自 `serviceConfigs.map((svc) => svc.name)`。只有列在其中的策略组会显示在**二级页面**；没有列进去的策略组一律显示在**三级页面**。新增/删除策略组时要同步考虑它应该出现在哪一层。
-- 对照（本次确属死代码、已删除）：`regionServiceConfigs.baseOption` 无任何读取点——地区组由 `buildRegionGroups → createRegionGroup` 独立构建并直接使用 `selectBaseOption`，且这些条目会被 `serviceConfigs.filter((svc) => !svc.isRegionGroup)` 排除，到不了消费 `svc.baseOption` 的分流组循环。
-- **concord 版例外（2026-12-14，用户要求）**：`concordScript.js` / `concordScriptLite.js` 已移除 Bettbox 适配——不再声明 `Compatible_With_Bettbox` / `policyGroupOptions` / `regionServiceConfigs`，`serviceConfigs` 只保留基础组与分流组，`buildFunctionalGroups` 直接遍历 `serviceConfigs`；`ruleOptionsEnable` 及所有分支逻辑保持不变。本节第 1、2 条只约束 mihomo 版（`Script.js` / `mihomoScript.js`），不要把上述字段加回 concord 版。
+- 对照（本次确属死代码、已删除）：`regionServiceConfigs.baseOption` 无任何读取点——地区组由 `buildNodeGroups → createNodeGroup` 独立构建并直接使用 `selectBaseOption`，且这些条目会被 `serviceConfigs.filter((svc) => !svc.isRegionGroup)` 排除，到不了消费 `svc.baseOption` 的分流组循环。
+- **concord 版例外（2026-12-14，用户要求）**：`concordScript.js` / `concordScriptLite.js` 已移除 Bettbox 适配——不再声明 `Compatible_With_Bettbox` / `policyGroupOptions` / `regionServiceConfigs`，`serviceConfigs` 只保留基础组与分流组，`buildFunctionalGroups` 直接遍历 `serviceConfigs`；`ruleOptionsEnable` 及所有分支逻辑保持不变。本节第 1、2 条只约束 mihomo 版（`mihomoScriptLite.js` / `mihomoScript.js`），不要把上述字段加回 concord 版。
+
+---
+
+## 11. 脚本变量命名规范（`Script/`）
+
+适用于 `Script/mihomoScriptLite.js`、`Script/mihomoScript.js`、`Script/concordScript.js`、`Script/concordScriptLite.js`；四个脚本的相关命名必须同步保持一致。
+
+### 11.1 核心术语分工
+
+- **`proxy`：具体代理条目及其名称/配置**
+  - 单个对象、数组、名称列表都用 proxy：`proxy`、`filteredProxies`、`customProxies`、`mappedProxies`、`proxyNames`、`allProxyNames`、`customProxyList`。
+  - 只存名称字符串的变量必须带 `Name(s)`：`otherProxyNames`、`proxyNamesByNodeGroup`、`customProxyNames`，不要叫 `otherProxies` 之类。
+  - 不要用 `node` 表示一般代理条目（也避免与 Node.js 混淆）；`node` 只保留在「节点组」语境里。
+- **`NodeGroup`：节点归类组（地区/倍率/家宽/其他等由节点名匹配出的策略组概念）**
+  - 统一使用 `nodeGroup` / `NodeGroup` 限定：`createNodeGroup`、`buildNodeGroups`、`generatedNodeGroups`、`allNodeGroupDefinitions`、`rateNodeGroupDefinitions`、`homeNodeGroupDefinitions`、`matchedNodeGroups`、`nodeGroupMatchCache`、`nodeGroupDef`、`customNodeGroup`、`selectNodeGroupNames`。
+  - 地区定义 `regionDefinitions`、`regionServiceConfigs`、`isRegionProxy` 等保留 `region`，它们确实只指国家/地区。
+- **`functional`：分流功能组与分流规则（`buildFunctionalGroups` 的产物）**
+  - 统一使用 `functional` 关键字：`buildFunctionalGroups`、`functionalGroups`、`functionalRules`、`functionalIpRules`、`functionalGroupProxies`。
+  - 不要混用 `serviceGroups` / `serviceRules` 等新命名；`service` 仅保留在原有配置契约名 `serviceConfigs`（Bettbox GUI 读取的数据契约，禁止随意改名）与 `serviceGroupConfigs`（从 `serviceConfigs` 过滤出的分流组配置）中。
+  - 基础组 `baseGroups` / `baseGroupNames` 不是节点组，沿用原命名，不要改成 `baseNodeGroups`。
+- **`customNodeGroup`**
+  - `buildCustomGroup` 返回 `{ customProxies, customProxyNames, customNodeGroup }`；自定义节点配置入参用 `customProxyList`，汇总信息入参用 `customInfo`。
+- **定义对象 vs 名称列表 vs 策略组对象**
+  - 定义对象：`...Definitions`、`nodeGroupDef`；
+  - 名称数组：`...Names` / `...ByNodeGroup`（如 `proxyNamesByNodeGroup`、`selectNodeGroupNames`）；
+  - 具体策略组对象：`...Group`（如 `globalGroup`、`directGroup`、`chainGroup`、`defaultGroup`、`autoSelectGroup`、`functionalGroups`）。
+
+### 11.2 通用命名约定
+
+- 统一使用小驼峰命名法（lowerCamelCase）：变量、函数、参数、对象属性均以小写字母开头，缩写按普通单词处理（仅首字母大写，如 `commonDnsIps`、`privateDns`、`isIpv4`，不写 `DNS`、`IPv4`），不使用下划线、连续全大写或连字符。
+- 例外与 Bettbox 契约：`Compatible_With_Bettbox`（含 `Compatible_With_Bettbox.policyGroupOptions`）、`ruleOptionsEnable` 与 `serviceConfigs` 是 Bettbox 读取自定义配置的契约字段，名称及结构不能更改（禁止重命名、删除或改写结构）；引号包裹的 mihomo 配置键名字符串（如 `'fake-ip-filter'`）不是 JS 标识符，不适用上述小驼峰命名约定。
+- 布尔量/判断函数用 `is` / `has` / `should` 前缀：`isIpAddress`、`isRegionProxy`、`isNodeGroupEnabled`、`shouldRewriteByProxyNameserver`、`shouldRewriteByHosts`。
+- 构建/解析/查找函数用动词前缀：`build...`、`create...`、`get...`、`parse...`、`normalize...`、`apply...`。
+- 避免生僻自造缩写；如 `Psn` 改为完整 `ProxyNameserver`；`svc` 仅可作循环变量简写。
+- 通用工具函数的参数不要绑定 DNS 等单一领域：`toNonEmptyList(raw)` 的过滤回调参数用 `value`，不要用 `dns`（该函数也处理 `fake-ip-filter` 域名规则）。
+- 公共 DNS 名单拆成 IP 与关键字两类，禁止运行时逐条调用 `isIpAddress` 分流：
+  - `commonDnsIps`：`new Set([...].map(canonicalIp))`，IP 列表按服务商分组写来源注释；
+  - `commonDnsKeywords`：域名关键字数组，保留对应服务商来源注释；匹配时忽略大小写。
+- 同一含义在四个脚本中保持同名；重命名导出给测试使用的符号时，必须同步更新 `Test/lib/loader.js` 与 `Test/suites/` 引用。
+- 改完统一跑 `npx prettier --check "Script/*.js" "Test/suites/*.js"` 与 `npm test`。
+
+---
+
+## 12. 函数注释规范（`Script/`、`Test/`）
+
+- **每个函数都必须在上方写简要的中文注释**：包括函数声明、类方法、具名箭头辅助函数；用标准 JSDoc（`/** ... */`）说明函数用途，无参函数也不能省略。
+- **每个参数都要在注释中注明**：使用标准 `@param {类型} 参数名 说明`，参数顺序与签名一致；可选参数或带默认值的参数写成 `@param {类型} [参数名=默认值] 说明`。
+  ```js
+  /**
+   * 过滤并标准化节点
+   *
+   * @param {object} config 机场订阅原始配置
+   * @param {object[]} [customProxyList=customProxyConfigs] 自定义节点列表
+   */
+  function filterAndNormalizeProxies(config, customProxyList = customProxyConfigs) {}
+  ```

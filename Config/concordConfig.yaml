@@ -11,8 +11,8 @@ proxy_providers_common:
     type: http,
     interval: 86400,
     proxy: DIRECT,
-    exclude-type: 'DIRECT|REJECT|REMATCH',
-    health-check: { enable: true, url: https://www.apple.com/library/test/success.html, interval: 600, lazy: true },
+    exclude-type: 'direct|reject|rematch|tailscale|dns',
+    health-check: { enable: true, url: https://captive.apple.com, interval: 600, lazy: true },
   }
 
 # 全局过滤节点
@@ -334,7 +334,7 @@ group_common_select:
     timeout: 5000,
     max-failed-times: 3,
     empty-fallback: REJECT,
-    url: 'https://www.apple.com/library/test/success.html',
+    url: 'https://captive.apple.com',
   }
 
 group_common_auto:
@@ -344,11 +344,11 @@ group_common_auto:
     timeout: 5000,
     max-failed-times: 3,
     empty-fallback: REJECT,
-    url: 'https://www.apple.com/library/test/success.html',
+    url: 'https://captive.apple.com',
     lazy: true,
     tolerance: 50,
     include-all: true,
-    exclude-type: 'DIRECT',
+    exclude-type: 'direct',
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Auto.svg',
     hidden: true,
   }
@@ -360,29 +360,12 @@ group_common_smart:
     timeout: 5000,
     max-failed-times: 3,
     empty-fallback: REJECT,
-    url: 'https://www.apple.com/library/test/success.html',
+    url: 'https://captive.apple.com',
     lazy: true,
     tolerance: 50,
     include-all: true,
-    exclude-type: 'DIRECT',
-    policy-priority: '',
+    exclude-type: 'direct',
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Smart.svg',
-    hidden: true,
-  }
-
-group_common_load:
-  &group_common_load {
-    type: load-balance,
-    interval: 600,
-    timeout: 5000,
-    max-failed-times: 3,
-    empty-fallback: REJECT,
-    url: 'https://www.apple.com/library/test/success.html',
-    lazy: true,
-    strategy: 'sticky-sessions',
-    include-all: true,
-    exclude-type: 'DIRECT',
-    icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/RoundRobin.svg',
     hidden: true,
   }
 
@@ -394,7 +377,7 @@ proxies_default:
         '默认代理',
         '手动选择',
         '自动选择',
-        '负载均衡',
+        '智能选择',
         '香港',
         '日本',
         '美国',
@@ -414,7 +397,7 @@ proxies_direct:
         '默认代理',
         '手动选择',
         '自动选择',
-        '负载均衡',
+        '智能选择',
         '直连',
         '香港',
         '日本',
@@ -469,7 +452,7 @@ proxy-groups:
         '家宽节点',
         '手动选择',
         '自动选择',
-        '负载均衡',
+        '智能选择',
         '其他节点',
       ]
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Proxy.svg'
@@ -477,14 +460,14 @@ proxy-groups:
   - name: '手动选择'
     <<: *group_common_select
     include-all: true
-    exclude-type: 'DIRECT'
+    exclude-type: 'direct'
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Static.svg'
 
   - name: '自动选择'
     <<: *group_common_auto
 
-  - name: '负载均衡'
-    <<: *group_common_load
+  - name: '智能选择'
+    <<: *group_common_smart
 
   - name: 'FCM'
     <<: [*group_common_select, *proxies_direct]
@@ -598,7 +581,7 @@ proxy-groups:
   - name: '香港'
     <<: [*group_common_select, *HK_filter]
     include-all: true
-    proxies: ['香港-自动选择', '香港-智能选择']
+    proxies: ['香港-智能选择', '香港-自动选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/HongKong.svg'
   - name: '香港-自动选择'
     <<: [*group_common_auto, *HK_filter]
@@ -608,7 +591,7 @@ proxy-groups:
   - name: '日本'
     <<: [*group_common_select, *JP_filter]
     include-all: true
-    proxies: ['日本-自动选择', '日本-智能选择']
+    proxies: ['日本-智能选择', '日本-自动选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Japan.svg'
   - name: '日本-自动选择'
     <<: [*group_common_auto, *JP_filter]
@@ -618,7 +601,7 @@ proxy-groups:
   - name: '美国'
     <<: [*group_common_select, *US_filter]
     include-all: true
-    proxies: ['美国-自动选择', '美国-智能选择']
+    proxies: ['美国-智能选择', '美国-自动选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/America.svg'
   - name: '美国-自动选择'
     <<: [*group_common_auto, *US_filter]
@@ -628,7 +611,7 @@ proxy-groups:
   - name: '新加坡'
     <<: [*group_common_select, *SG_filter]
     include-all: true
-    proxies: ['新加坡-自动选择', '新加坡-智能选择']
+    proxies: ['新加坡-智能选择', '新加坡-自动选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Singapore.svg'
   - name: '新加坡-自动选择'
     <<: [*group_common_auto, *SG_filter]
@@ -638,7 +621,7 @@ proxy-groups:
   - name: '台湾'
     <<: [*group_common_select, *TW_filter]
     include-all: true
-    proxies: ['台湾-自动选择', '台湾-智能选择']
+    proxies: ['台湾-智能选择', '台湾-自动选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Taiwan.svg'
   - name: '台湾-自动选择'
     <<: [*group_common_auto, *TW_filter]
@@ -648,7 +631,7 @@ proxy-groups:
   - name: '低倍率节点'
     <<: [*group_common_select, *low_filter]
     include-all: true
-    proxies: ['低倍率节点-自动选择', '低倍率节点-智能选择']
+    proxies: ['低倍率节点-智能选择', '低倍率节点-自动选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Available.svg'
   - name: '低倍率节点-自动选择'
     <<: [*group_common_auto, *low_filter]
@@ -658,7 +641,7 @@ proxy-groups:
   - name: '高倍率节点'
     <<: [*group_common_select, *high_filter]
     include-all: true
-    proxies: ['高倍率节点-自动选择', '高倍率节点-智能选择']
+    proxies: ['高倍率节点-智能选择', '高倍率节点-自动选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Airport.svg'
   - name: '高倍率节点-自动选择'
     <<: [*group_common_auto, *high_filter]
@@ -668,7 +651,7 @@ proxy-groups:
   - name: '家宽节点'
     <<: [*group_common_select, *home_filter]
     include-all: true
-    proxies: ['家宽节点-自动选择', '家宽节点-智能选择']
+    proxies: ['家宽节点-智能选择', '家宽节点-自动选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Home.svg'
   - name: '家宽节点-自动选择'
     <<: [*group_common_auto, *home_filter]
@@ -678,8 +661,8 @@ proxy-groups:
   - name: '其他节点'
     <<: [*group_common_select, *exclude_filter]
     include-all: true
-    exclude-type: 'DIRECT'
-    proxies: ['其他节点-自动选择', '其他节点-智能选择']
+    exclude-type: 'direct'
+    proxies: ['其他节点-智能选择', '其他节点-自动选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/WorldMap.svg'
   - name: '其他节点-自动选择'
     <<: [*group_common_auto, *exclude_filter]
@@ -704,9 +687,6 @@ rules:
   - RULE-SET,nvidia_cn,直连
   - RULE-SET,apple_cn,直连
   - RULE-SET,microsoft_cn,直连
-  - DOMAIN,fsend.cn,直连
-  - DOMAIN,international-gfe.download.nvidia.com,直连
-  - DOMAIN-SUFFIX,ctaiot.com,直连
 
   # 禁用国外 QUIC 流量（默认不启用，如果想启用请删除前面的#号注释）
   # - AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((RULE-SET,cn),(RULE-SET,cn_ip,no-resolve)))))),REJECT

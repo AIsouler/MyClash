@@ -12,8 +12,8 @@ proxy_providers_common:
     type: http,
     interval: 86400,
     proxy: DIRECT,
-    exclude-type: 'DIRECT|REJECT|REMATCH',
-    health-check: { enable: true, url: https://www.apple.com/library/test/success.html, interval: 600, lazy: true },
+    exclude-type: 'direct|reject|rematch|dns',
+    health-check: { enable: true, url: https://captive.apple.com, interval: 600, lazy: true },
   }
 
 # 全局过滤节点
@@ -262,7 +262,7 @@ group_common_select:
     timeout: 5000,
     max-failed-times: 3,
     empty-fallback: REJECT,
-    url: 'https://www.apple.com/library/test/success.html',
+    url: 'https://captive.apple.com',
   }
 
 group_common_auto:
@@ -272,11 +272,11 @@ group_common_auto:
     timeout: 5000,
     max-failed-times: 3,
     empty-fallback: REJECT,
-    url: 'https://www.apple.com/library/test/success.html',
+    url: 'https://captive.apple.com',
     lazy: true,
     tolerance: 50,
     include-all: true,
-    exclude-type: 'DIRECT',
+    exclude-type: 'direct',
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Auto.svg',
     hidden: true,
   }
@@ -369,7 +369,7 @@ proxy-groups:
   - name: '手动选择'
     <<: *group_common_select
     include-all: true
-    exclude-type: 'DIRECT'
+    exclude-type: 'direct'
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Static.svg'
 
   - name: '自动选择'
@@ -473,7 +473,7 @@ proxy-groups:
   - name: '其他节点'
     <<: [*group_common_select, *exclude_filter]
     include-all: true
-    exclude-type: 'DIRECT'
+    exclude-type: 'direct'
     proxies: ['其他节点-自动选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/WorldMap.svg'
   - name: '其他节点-自动选择'
@@ -497,9 +497,6 @@ rules:
   - RULE-SET,nvidia_cn,直连
   - RULE-SET,apple_cn,直连
   - RULE-SET,microsoft_cn,直连
-  - DOMAIN,fsend.cn,直连
-  - DOMAIN,international-gfe.download.nvidia.com,直连
-  - DOMAIN-SUFFIX,ctaiot.com,直连
 
   # 禁用国外 QUIC 流量（默认不启用，如果想启用请删除前面的#号注释）
   # - AND,((NETWORK,UDP),(DST-PORT,443),(NOT,((OR,((RULE-SET,cn),(RULE-SET,cn_ip,no-resolve)))))),REJECT

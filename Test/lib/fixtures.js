@@ -145,13 +145,14 @@ function emptySubscription() {
   return { proxies: [] };
 }
 
-/** 全部为会被过滤的节点（信息节点 + rematch 类型），开启过滤时会全部被剔除 */
+/** 全部为会被过滤的节点（信息节点 + rematch / dns 类型），开启过滤时会全部被剔除 */
 function allFilteredSubscription() {
   return {
     proxies: [
       { name: '官方网站', type: 'ss', server: '2.2.2.1', port: 443, cipher: 'aes-256-gcm', password: 'x' },
       { name: '剩余流量', type: 'ss', server: '2.2.2.2', port: 443, cipher: 'aes-256-gcm', password: 'x' },
       { name: 'REMATCH', type: 'rematch' },
+      { name: 'DNS', type: 'dns' },
     ],
   };
 }
@@ -288,7 +289,11 @@ function nowhereBackendSubscription() {
   };
 }
 
-/** 逐字符插入零宽空格 U+200B，模拟部分机场对节点名的处理 */
+/**
+ * 逐字符插入零宽空格 U+200B，模拟部分机场对节点名的处理
+ *
+ * @param {string} name 原始节点名称
+ */
 function withInvisibleChars(name) {
   return name.split('').join('\u200B');
 }
@@ -348,6 +353,120 @@ function homeBroadbandSubscription() {
   };
 }
 
+/** Test/dns_test.yaml 中的七组 DNS 与 hosts 覆写场景（仅保留测试所需字段） */
+function dnsHostsTestSubscriptions() {
+  const proxies = () => [
+    { name: 'node_1', server: 'fake.example_1.com' },
+    { name: 'node_2', server: 'fake.example_2.com' },
+    { name: 'node_3', server: 'fake.example_3.com' },
+  ];
+
+  const baseDns = () => ({
+    enable: true,
+    'use-hosts': true,
+    listen: '127.0.0.1:7846',
+    'default-nameserver': ['223.5.5.5'],
+  });
+
+  const hostsAllDomain = () => ({
+    'fake.example_1.com': 'real.example_1.com',
+    'fake.example_2.com': 'real.example_2.com',
+    'fake.example_3.com': 'real.example_3.com',
+  });
+
+  return {
+    // 测试一：存在私有DNS且无本地回环
+    case1: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['223.5.5.5'],
+        'proxy-server-nameserver': [
+          'https://private.example_1.com/dns-query',
+          'https://private.example_2.com/dns-query',
+        ],
+      },
+      proxies: proxies(),
+    },
+    // 测试二：存在本地回环且hosts映射节点域名（含映射为 IP）
+    case2: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['223.5.5.5'],
+        'proxy-server-nameserver': ['udp://127.0.0.1:7846'],
+      },
+      hosts: {
+        'fake.example_1.com': 'real.example_1.com',
+        'fake.example_2.com': 'real.example_2.com',
+        'fake.example_3.com': '1.2.3.4',
+      },
+      proxies: proxies(),
+    },
+    // 测试三：存在本地回环且hosts映射节点域名，并且存在私有DNS
+    case3: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['223.5.5.5', 'https://private.example_1.com/dns-query', 'https://private.example_2.com/dns-query'],
+        'proxy-server-nameserver': ['udp://127.0.0.1:7846'],
+      },
+      hosts: hostsAllDomain(),
+      proxies: proxies(),
+    },
+    // 测试四：proxy-server-nameserver-policy存在本地回环且hosts映射节点域名，且存在指向私有DNS的策略
+    case4: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['223.5.5.5'],
+        'proxy-server-nameserver': ['223.5.5.5'],
+        'proxy-server-nameserver-policy': {
+          'fake.example_1.com': ['udp://127.0.0.1:7846'],
+          'fake.example_2.com': ['https://private.example_1.com/dns-query', 'https://private.example_2.com/dns-query'],
+        },
+      },
+      hosts: { 'fake.example_1.com': 'real.example_1.com' },
+      proxies: proxies(),
+    },
+    // 测试五：proxy-server-nameserver-policy和proxy-server-nameserver都存在本地回环且hosts映射节点域名，且存在私有DNS
+    case5: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['https://private.example_1.com/dns-query', 'https://private.example_2.com/dns-query'],
+        'proxy-server-nameserver': ['udp://127.0.0.1:7846'],
+        'proxy-server-nameserver-policy': {
+          'fake.example_1.com': ['udp://127.0.0.1:7846'],
+        },
+      },
+      hosts: hostsAllDomain(),
+      proxies: proxies(),
+    },
+    // 测试六：节点域名策略部分节点指向本地回环且hosts映射节点域名，节点域名解析器和域名解析器都存在私有DNS
+    case6: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['https://private.example_2.com/dns-query'],
+        'proxy-server-nameserver': ['https://private.example_1.com/dns-query'],
+        'proxy-server-nameserver-policy': {
+          'fake.example_1.com': ['udp://127.0.0.1:7846'],
+        },
+      },
+      hosts: { 'fake.example_1.com': 'real.example_1.com' },
+      proxies: proxies(),
+    },
+    // 测试七：仅存在hosts映射
+    case7: {
+      dns: {
+        ...baseDns(),
+        nameserver: ['223.5.5.5'],
+      },
+      hosts: {
+        'fake.example_1.com': 'real.example_1.com',
+        'fake.example_2.com': 'real.example_2.com',
+        'fake.example_3.com': '1.2.3.4',
+      },
+      proxies: proxies(),
+    },
+  };
+}
+
 module.exports = {
   typicalSubscription,
   minimalSubscription,
@@ -358,5 +477,6 @@ module.exports = {
   nowhereBackendSubscription,
   invisibleCharsSubscription,
   homeBroadbandSubscription,
+  dnsHostsTestSubscriptions,
   withInvisibleChars,
 };

@@ -3,9 +3,13 @@
 const { withOptions } = require('../lib/options');
 
 /**
- * 纯函数单元测试，两个脚本共用。
- * 覆盖：matchDomainPattern / getMatchedRegions / toMatchableName / normalizeProxyName /
- *      buildCustomizeGroups / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / simplifyDomainPolicy
+ * 纯函数单元测试，四个脚本共用。
+ * 覆盖：matchDomainPattern / getMatchedNodeGroups / toMatchableName / normalizeProxyName /
+ *      buildCustomGroup / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / isIpAddress /
+ *      isLoopbackHost / isCommonDns / simplifyDomainPolicy
+ *
+ * @param {object} h 测试执行器（Harness 实例）
+ * @param {object} api 已加载脚本导出的符号集合
  */
 function runUnitTests(h, api) {
   h.section('单元测试 · matchDomainPattern（域名规则匹配）');
@@ -28,8 +32,8 @@ function runUnitTests(h, api) {
     }
   });
 
-  h.section('单元测试 · getMatchedRegions（地区匹配）');
-  const matched = (name) => api.getMatchedRegions(name).map((r) => r.name);
+  h.section('单元测试 · getMatchedNodeGroups（地区匹配）');
+  const matched = (name) => api.getMatchedNodeGroups(name).map((r) => r.name);
   h.test('地区关键词识别：香港/日本/美国/新加坡/台湾', () => {
     const cases = [
       ['🇭🇰 香港 01', '香港'],
@@ -96,7 +100,7 @@ function runUnitTests(h, api) {
   h.test('多余空格被折叠', () => h.assertEqual(api.normalizeProxyName({ name: '日本  大阪' }).name, '🇯🇵 日本 大阪'));
   h.test('无法识别地区保持原名', () => h.assertEqual(api.normalizeProxyName({ name: '随机' }).name, '随机'));
 
-  h.section('单元测试 · buildCustomizeGroups（自定义节点组）');
+  h.section('单元测试 · buildCustomGroup（自定义节点组）');
   const mkCustomProxy = (name) => ({
     name,
     type: 'ss',
@@ -107,29 +111,26 @@ function runUnitTests(h, api) {
   });
   const custom = (...names) => names.map(mkCustomProxy);
   h.test('未配置自定义节点 → 不生成自建节点组', () => {
-    const r = api.buildCustomizeGroups([mkCustomProxy('🇭🇰 香港 01')], []);
-    h.assert(!r.customGroup, '不应生成自建节点组');
+    const r = api.buildCustomGroup([mkCustomProxy('🇭🇰 香港 01')], []);
+    h.assert(!r.customNodeGroup, '不应生成自建节点组');
     h.assertEqual(r.customProxies.length, 0);
     h.assertEqual(r.customProxyNames.length, 0);
   });
   h.test('未与订阅节点重名 → 保持原名', () => {
-    const r = api.buildCustomizeGroups([mkCustomProxy('🇭🇰 香港 01')], custom('自建独享'));
+    const r = api.buildCustomGroup([mkCustomProxy('🇭🇰 香港 01')], custom('自建独享'));
     h.assertDeep(r.customProxyNames, ['自建独享']);
   });
   h.test('前缀后仍重名 → 继续加前缀直至唯一（国旗在前且无多余空格）', () => {
-    const r = api.buildCustomizeGroups(
-      [mkCustomProxy('🇭🇰 香港 01'), mkCustomProxy('🇭🇰 自建-香港 01')],
-      custom('香港 01'),
-    );
+    const r = api.buildCustomGroup([mkCustomProxy('🇭🇰 香港 01'), mkCustomProxy('🇭🇰 自建-香港 01')], custom('香港 01'));
     h.assertDeep(r.customProxyNames, ['🇭🇰 自建-自建-香港 01']);
   });
   h.test('未启用链式代理：不添加 dialer-proxy', () => {
-    const r = api.buildCustomizeGroups([], custom('自建独享'));
+    const r = api.buildCustomGroup([], custom('自建独享'));
     h.assert(!('dialer-proxy' in r.customProxies[0]), '未启用链式代理时不应添加 dialer-proxy');
   });
   h.test('链式代理启用但未配置自定义节点 → 抛错', () =>
     withOptions(api, { 链式代理: true }, () =>
-      h.assertThrows(() => api.buildCustomizeGroups([], []), /启用失败，请在脚本中添加自定义节点后尝试/),
+      h.assertThrows(() => api.buildCustomGroup([], []), /启用失败，请在脚本中添加自定义节点后尝试/),
     ),
   );
 
@@ -192,6 +193,141 @@ function runUnitTests(h, api) {
       'https://dns.example.com/dns-query#直连',
     ]) {
       h.assertEqual(api.stripDnsSuffix(url), 'https://dns.example.com/dns-query#DIRECT');
+    }
+  });
+  h.test('前缀为空（仅 # 后缀）→ 返回空串，不保留无效 DNS 条目', () => {
+    for (const value of ['#DIRECT', '#direct', '#直连', '#proxy', '  #DIRECT  ']) {
+      h.assertEqual(api.stripDnsSuffix(value), '');
+    }
+  });
+
+  h.section('单元测试 · isIpAddress（IP 地址严格校验）');
+  h.test('合法 IPv4 / IPv6 识别', () => {
+    for (const value of [
+      '1.2.3.4',
+      '0.0.0.0',
+      '255.255.255.255',
+      '2001:db8::1',
+      '::',
+      '::1',
+      '2001:db8::',
+      '1:2:3:4:5:6:7:8',
+      '[2001:db8::1]',
+      'fe80::1%eth0',
+      '::ffff:127.0.0.1',
+      '::ffff:7f00:1',
+      '1:2:3:4:5:6:1.2.3.4',
+    ]) {
+      h.assert(api.isIpAddress(value), `${value} 应识别为 IP`);
+    }
+  });
+  h.test('非法或非 IP 字符串拒绝识别', () => {
+    for (const value of [
+      'example.com',
+      'example.com:443',
+      'http://example.com',
+      '256.1.1.1',
+      '1.2.3.999',
+      '01.2.3.4',
+      '1.2.3',
+      '1.2.3.4.5',
+      '1.2.3.4:53',
+      '1:2:3:4:5:6:7',
+      '1:2:3:4:5:6:7:8:9',
+      '1::2::3',
+      '1:2:3:4:5:6:7:8::',
+      '::1:2:3:4:5:6:7:8',
+      'gggg::1',
+      '::1%',
+      '::1%a%b',
+      '::1%a b',
+      '',
+    ]) {
+      h.assert(!api.isIpAddress(value), `${JSON.stringify(value)} 不应识别为 IP`);
+    }
+  });
+
+  h.section('单元测试 · isLoopbackHost（回环地址识别，入参为解析归一化后的 host）');
+  h.test('回环地址识别：localhost / 127.0.0.0/8 / ::1 / IPv4 映射', () => {
+    for (const value of [
+      'localhost',
+      '127.0.0.1',
+      '127.0.0.2',
+      '127.255.255.255',
+      '::1',
+      '::ffff:127.0.0.1',
+      '::ffff:127.0.0.2',
+      '::ffff:127.255.255.255',
+      '0:0:0:0:0:ffff:127.0.0.1',
+      '0::ffff:127.0.0.1',
+      '0:0::ffff:127.0.0.2',
+      '0000:0000:0000:0000:0000:ffff:127.0.0.1',
+      '::ffff:7f00:1',
+      '::1%lo',
+      '::ffff:127.0.0.1%lo',
+    ]) {
+      h.assert(api.isLoopbackHost(value), `${JSON.stringify(value)} 应识别为回环地址`);
+    }
+  });
+  h.test('非回环或 mihomo 不支持的形式拒绝识别', () => {
+    for (const value of [
+      'example.com',
+      'localhost.',
+      'foo.localhost',
+      'localhost.localdomain',
+      '127.0.0.256',
+      '127.0.0.01',
+      '127.0.0',
+      '127.0.0.1.1',
+      '127.0.0.1:53',
+      '127.0.0.1%lo',
+      '128.0.0.1',
+      '0.0.0.0',
+      '::',
+      '::2',
+      '::1%',
+      '::127.0.0.1',
+      '::ffff:128.0.0.1',
+      '::ffff:127.0.0.256',
+      '::ffff:7f0:1',
+      '::ffff:7f00:10000',
+      '',
+    ]) {
+      h.assert(!api.isLoopbackHost(value), `${JSON.stringify(value)} 不应识别为回环地址`);
+    }
+  });
+
+  h.section('单元测试 · isCommonDns（公共 DNS / 本地 DNS 过滤）');
+  const noListen = { host: '', port: '' };
+  const nonLoopbackListen = { host: '10.0.0.1', port: '7874' };
+  h.test('system、常见公共 DNS、本地回环与本地监听判定为需过滤', () => {
+    for (const value of [
+      'system',
+      'system://',
+      '223.5.5.5',
+      'https://dns.alidns.com/dns-query',
+      'https://[2a09:0:0:0:0:0:0:0]/dns-query',
+      'udp://127.0.0.1:5353',
+      'udp://127.0.0.2:5353',
+      'udp://[::1]:5353',
+      'udp://[0:0:0:0:0:0:0:1]:5353',
+      'udp://localhost:5353',
+      'udp://[::ffff:127.0.0.1]:5353',
+      'udp://[::ffff:7f00:1]:5353',
+    ]) {
+      h.assert(api.isCommonDns(value, noListen), `${JSON.stringify(value)} 应判定为需过滤`);
+    }
+    h.assert(api.isCommonDns('udp://10.0.0.1:7874', nonLoopbackListen), '与 listen host/port 一致的 DNS 应过滤');
+  });
+  h.test('空值、私有 DNS 与非匹配的本地监听地址不做过滤', () => {
+    for (const value of [
+      '',
+      null,
+      'https://private.example.org/alidns/dns-query',
+      'https://private.example.org/dns-query?tag=doh.pub',
+      'udp://10.0.0.1:5353',
+    ]) {
+      h.assert(!api.isCommonDns(value, nonLoopbackListen), `${JSON.stringify(value)} 不应判定为需过滤`);
     }
   });
 

@@ -11,7 +11,7 @@
 
 > [!IMPORTANT]
 >
-> 使用前先确认内核：在 FlClash 的「设置 → 关于」或「核心状态」处看内核信息。显示 `concord` 用本文的 concord 版本；仍显示 `mihomo` 请继续用 [mihomoScript.js](../Script/mihomoScript.js) / [Script.js](../Script/Script.js)，两套文件不要混用。
+> 使用前先确认内核：在 FlClash 的「设置 → 关于」或「核心状态」处看内核信息。显示 `concord` 用本文的 concord 版本；仍显示 `mihomo` 请继续用 [mihomoScript.js](../Script/mihomoScript.js) / [mihomoScriptLite.js](../Script/mihomoScriptLite.js)，两套文件不要混用。
 
 ---
 
@@ -89,13 +89,22 @@ concord 版本不是新写的配置，而是从 mihomo 版逐项裁剪而来，�
 
 ### 地区智能选择组（Concord 版新增）
 
-concord 版各地区手动选择组内除 `地区-自动选择` 外，还像自动选择一样嵌套了 `地区-智能选择` 组（如 `香港-智能选择`，类型为 `smart`）：
+concord 版各地区手动选择组内默认选中 `地区-智能选择` 组（如 `香港-智能选择`，类型为 `smart`），其后嵌套 `地区-自动选择` 组：
 
-- 脚本：由 `ruleOptionsEnable.生成地区智能选择组` 开关控制（默认开启）；关闭后不生成任何 `-智能选择` 组，仅关闭自动选择时智能选择组仍会嵌套。
-- 配置文件：使用 `group_common_smart` 锚点，各手动选择组的 `proxies` 已列出对应的 `-智能选择` 组。
+- 脚本：由 `ruleOptionsEnable.生成地区智能选择组` 开关控制（默认开启）；关闭后不生成任何 `-智能选择` 组，地区组默认选中回退为 `地区-自动选择`；仅关闭自动选择时智能选择组仍会嵌套。
+- 配置文件：使用 `group_common_smart` 锚点，各手动选择组的 `proxies` 将对应的 `-智能选择` 组置于 `-自动选择` 组之前。
 - 图标：统一化后的 `Icons/svg/Smart.svg`（1024 画布、绿色竖直渐变）。
-- 参数：只使用 Concord 支持的 `url`、`interval`、`timeout`、`max-failed-times`、`empty-fallback`、`tolerance`、`lazy`、`exclude-type`、`policy-priority`；`uselightgbm` / `collectdata` / `sample-rate` / `prefer-asn` 等模型参数会被忽略。
+- 参数：只使用 Concord 支持的 `url`、`interval`、`timeout`、`max-failed-times`、`empty-fallback`、`tolerance`、`lazy`、`exclude-type`；`uselightgbm` / `collectdata` / `sample-rate` / `prefer-asn` 等模型参数会被忽略。
 - 行为：按探测延迟 + 真实流量失败评分，同一站点一小时内粘同一个节点，比 `url-test` 更能避免“测速好但实际超时”；全局「自动选择」组仍保持 `url-test` 不变。
+
+### 全局智能选择组（Concord 版新增）
+
+concord 版脚本在基础策略组中新增了隐藏的 `智能选择` 组（`type: smart`，`include-all: true`，包含全部节点），由 `ruleOptionsEnable.智能选择` 开关控制（默认开启），位置与行为同 `自动选择` 对齐：
+
+- 正常模式：与 `手动选择`、`自动选择` 等基础组一起生成，排在 `自动选择` 之后，并出现在 `默认代理` 与各分流组的成员列表中。
+- 极简分流模式：生成隐藏的 `智能选择` 组，排在 `自动选择` 之前嵌套进 `默认代理` 与 `GLOBAL`；关闭 `自动选择` 时该组仍会生成，关闭 `智能选择` 时不再生成。
+- 静态配置：`Config/concordConfig.yaml` 与 `Config/concordConfigLite.yaml` 使用 `group_common_smart` 锚点定义该组，并同步列在 `proxies_default`、`proxies_direct` 与 `默认代理` 中。
+- mihomo 版没有这个组。
 
 另外，那些只用来挂锚点的容器键（`dns_common`、`rule_providers_common`、`group_common`、`proxies_common`、`group_filter`）已经全部去掉，锚点直接定义在原来的下级键上（如 `chinaDNS: &chinaDNS [...]`）。这些键自身带锚点，Concord 会把它们当作模板键静默丢弃；再多包一层没有锚点的容器，就会每个容器报一条 `unknown_key` 警告，FlClash 会弹出「配置警告」。
 
@@ -107,7 +116,7 @@ concord 版各地区手动选择组内除 `地区-自动选择` 外，还像自�
 
 这些是 Concord 与 mihomo 的固有差异，和本仓库的配置无关，遇到时不必当成故障：
 
-- **不支持的节点不会让整份配置失败**，而是被单独「搁置」并告警。Easytier、Zerotier、Sudoku、kcp 系传输、restls / kcptun 等插件、部分少见 SS 加密（`aes-192-gcm`、`2022-blake3-aes-*-ccm`、`aegis-*`、`lea-*-gcm` 等）、Hysteria 的 `faketcp` 都在此列；`proxies` 里的 `type: tailscale` 也会被搁置（改用 `mesh.tailscale`），`ws-path` / `ws-headers`、`global-client-fingerprint` 这些已移除的老键不再认。若某个策略组因此变空、或你选中的节点被搁置，该组会直接拒绝连接，不会自动改选别的节点（除非配置了 `empty-fallback`，本仓库配置为 `REJECT`）。
+- **不支持的节点不会让整份配置失败**，而是被单独「搁置」并告警。Easytier、Zerotier、Sudoku、kcp 系传输、restls / kcptun 等插件、部分少见 SS 加密（`aes-192-gcm`、`2022-blake3-aes-*-ccm`、`aegis-*`、`lea-*-gcm` 等）、Hysteria 的 `faketcp` 都在此列；`proxies` 里的 `type: tailscale` 也会被搁置（改用 `mesh.tailscale`），因此本仓库 concord 脚本与配置会主动过滤 `tailscale` 类型节点；`ws-path` / `ws-headers`、`global-client-fingerprint` 这些已移除的老键不再认。若某个策略组因此变空、或你选中的节点被搁置，该组会直接拒绝连接，不会自动改选别的节点（除非配置了 `empty-fallback`，本仓库配置为 `REJECT`）。
 - **但 OpenVPN、MASQUE（WARP）、WireGuard、SSH、NaiveProxy、SSR 是支持的**，只是各有取舍：OpenVPN 只校验 `ca`、不应用服务端推送的路由 / `redirect-gateway` / DNS；MASQUE 的 `remote-dns-resolve` 只接受字面 UDP/TCP 名字服务器；SSH 不支持 RSA 主机密钥。机场用这些协议时不必担心整份配置失效。
 - **拨号不重试**。mihomo 会在 5 秒内重试最多 10 次，Concord 一条连接只拨一次，失败即失败，弱网下体感是切换变干脆、但偶发失败不再自愈。
 - **`GEOIP` 只认 mmdb**。`geodata-mode`、`geox-url.geoip` 被忽略；只存在于自定义 `GeoIP.dat` 里的代码不会匹配。本仓库不使用 `GEOIP` 规则，不受影响。
@@ -170,7 +179,7 @@ concord -t -c config.yaml
 
 **想回到 mihomo**
 
-把配置里的脚本换回 `mihomoScript.js` / `Script.js`，或导入 `mihomoConfig.yaml` 即可，两套文件互不影响。
+把配置里的脚本换回 `mihomoScript.js` / `mihomoScriptLite.js`，或导入 `mihomoConfig.yaml` 即可，两套文件互不影响。
 
 **规则集 / 图标加载慢**
 

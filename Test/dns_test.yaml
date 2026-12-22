@@ -1,0 +1,185 @@
+# DNS和hosts处理测试文件，分别给出每一份测试使用脚本覆写后的dns和proxies两部分的结果
+
+# 测试一：存在私有DNS且无本地回环
+# 预期：提取私有DNS并按节点写入proxy-server-nameserver-policy
+dns:
+  enable: true
+  use-hosts: true
+  listen: 127.0.0.1:7846
+  default-nameserver:
+    - 223.5.5.5
+  nameserver:
+    - 223.5.5.5
+  proxy-server-nameserver:
+    - https://private.example_1.com/dns-query
+    - https://private.example_2.com/dns-query
+
+proxies:
+  - name: node_1
+    server: fake.example_1.com
+  - name: node_2
+    server: fake.example_2.com
+  - name: node_3
+    server: fake.example_3.com
+
+# 测试二：存在本地回环且hosts映射节点域名
+# 预期：按hosts改写节点域名或IP
+dns:
+  enable: true
+  use-hosts: true
+  listen: 127.0.0.1:7846
+  default-nameserver:
+    - 223.5.5.5
+  nameserver:
+    - 223.5.5.5
+  proxy-server-nameserver:
+    - udp://127.0.0.1:7846
+
+hosts:
+  fake.example_1.com: real.example_1.com
+  fake.example_2.com: real.example_2.com
+  fake.example_3.com: 1.2.3.4
+
+proxies:
+  - name: node_1
+    server: fake.example_1.com
+  - name: node_2
+    server: fake.example_2.com
+  - name: node_3
+    server: fake.example_3.com
+
+# 测试三：存在本地回环且hosts映射节点域名，并且存在私有DNS
+# 预期：按hosts改写节点域名，并且使用改写后的域名和私有DNS逐个写入到proxy-server-nameserver-policy
+dns:
+  enable: true
+  use-hosts: true
+  listen: 127.0.0.1:7846
+  default-nameserver:
+    - 223.5.5.5
+  nameserver:
+    - 223.5.5.5
+    - https://private.example_1.com/dns-query
+    - https://private.example_2.com/dns-query
+  proxy-server-nameserver:
+    - udp://127.0.0.1:7846
+
+hosts:
+  fake.example_1.com: real.example_1.com
+  fake.example_2.com: real.example_2.com
+  fake.example_3.com: real.example_3.com
+
+proxies:
+  - name: node_1
+    server: fake.example_1.com
+  - name: node_2
+    server: fake.example_2.com
+  - name: node_3
+    server: fake.example_3.com
+
+# 测试四：proxy-server-nameserver-policy存在本地回环且hosts映射节点域名，且存在指向私有DNS的策略
+# 预期：按hosts改写节点域名，提取指向私有DNS的策略，未指向本地回环的保持不变
+dns:
+  enable: true
+  use-hosts: true
+  listen: 127.0.0.1:7846
+  default-nameserver:
+    - 223.5.5.5
+  nameserver:
+    - 223.5.5.5
+  proxy-server-nameserver:
+    - 223.5.5.5
+  proxy-server-nameserver-policy:
+    fake.example_1.com:
+      - udp://127.0.0.1:7846
+    fake.example_2.com:
+      - https://private.example_1.com/dns-query
+      - https://private.example_2.com/dns-query
+hosts:
+  fake.example_1.com: real.example_1.com
+
+proxies:
+  - name: node_1
+    server: fake.example_1.com
+  - name: node_2
+    server: fake.example_2.com
+  - name: node_3
+    server: fake.example_3.com
+
+# 测试五：proxy-server-nameserver-policy和proxy-server-nameserver都存在本地回环且hosts映射节点域名，且存在私有DNS
+# 预期：按hosts改写节点域名，并写入proxy-server-nameserver-policy
+dns:
+  enable: true
+  use-hosts: true
+  listen: 127.0.0.1:7846
+  default-nameserver:
+    - 223.5.5.5
+  nameserver:
+    - https://private.example_1.com/dns-query
+    - https://private.example_2.com/dns-query
+  proxy-server-nameserver:
+    - udp://127.0.0.1:7846
+  proxy-server-nameserver-policy:
+    fake.example_1.com:
+      - udp://127.0.0.1:7846
+hosts:
+  fake.example_1.com: real.example_1.com
+  fake.example_2.com: real.example_2.com
+  fake.example_3.com: real.example_3.com
+
+proxies:
+  - name: node_1
+    server: fake.example_1.com
+  - name: node_2
+    server: fake.example_2.com
+  - name: node_3
+    server: fake.example_3.com
+
+# 测试六：节点域名策略部分节点指向本地回环且hosts映射节点域名，节点域名解析器和域名解析器都存在私有DNS
+# 预期：按hosts改写节点域名，私有DNS按节点写入policy
+dns:
+  enable: true
+  use-hosts: true
+  listen: 127.0.0.1:7846
+  default-nameserver:
+    - 223.5.5.5
+  nameserver:
+    - https://private.example_2.com/dns-query
+  proxy-server-nameserver:
+    - https://private.example_1.com/dns-query
+  proxy-server-nameserver-policy:
+    fake.example_1.com:
+      - udp://127.0.0.1:7846
+hosts:
+  fake.example_1.com: real.example_1.com
+
+proxies:
+  - name: node_1
+    server: fake.example_1.com
+  - name: node_2
+    server: fake.example_2.com
+  - name: node_3
+    server: fake.example_3.com
+
+# 测试七：仅存在hosts映射
+# 预期：按hosts改写节点域名,映射IP则改写为IP
+dns:
+  enable: true
+  use-hosts: true
+  listen: 127.0.0.1:7846
+  default-nameserver:
+    - 223.5.5.5
+  nameserver:
+    - 223.5.5.5
+
+hosts:
+  fake.example_1.com: real.example_1.com
+  fake.example_2.com: real.example_2.com
+  fake.example_3.com: 1.2.3.4
+
+proxies:
+  - name: node_1
+    server: fake.example_1.com
+  - name: node_2
+    server: fake.example_2.com
+  - name: node_3
+    server: fake.example_3.com

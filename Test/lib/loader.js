@@ -17,23 +17,23 @@ const EXPORT_SUFFIX = `
   matchDomainPattern,
   applyHostsToProxies,
   stripDnsSuffix,
+  isIpAddress,
+  isLoopbackHost,
+  isCommonDns,
   simplifyDomainPolicy,
-  getMatchedRegions,
+  getMatchedNodeGroups,
   toMatchableName,
   normalizeProxyName,
   fixDialerProxy,
+  buildCustomGroup,
   ruleOptionsEnable,
   // concord 版已移除 Bettbox 适配；缺失时导出 null，避免整份脚本加载失败
   Compatible_With_Bettbox: typeof Compatible_With_Bettbox === 'undefined' ? null : Compatible_With_Bettbox
-};
-// buildCustomizeGroups 并非所有脚本版本都提供，缺失时保持导出不报错
-if (typeof buildCustomizeGroups !== 'undefined') {
-  module.exports.buildCustomizeGroups = buildCustomizeGroups;
-}`;
+};`;
 
 /**
  * 加载指定覆写脚本，返回其导出的符号。
- * @param {string} scriptPath 相对仓库根目录的脚本路径，如 'Script/Script.js'
+ * @param {string} scriptPath 相对仓库根目录的脚本路径，如 'Script/mihomoScriptLite.js'
  * @param {(code: string) => string} [transform] 可选：在沙箱执行前对源码做字符串变换（用于注入自定义节点等静态配置）
  */
 function loadScript(scriptPath, transform) {
