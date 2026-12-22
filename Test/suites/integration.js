@@ -697,15 +697,89 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     withOptions(api, { 极简国内外分流模式: true }, () => {
       const out = api.main(fx.typicalSubscription());
       const groups = out['proxy-groups'];
+      const expectedNames = script.meta.smart
+        ? ['GLOBAL', '默认代理', '智能选择', '自动选择', '直连']
+        : ['GLOBAL', '默认代理', '自动选择', '直连'];
       h.assertDeep(
         groups.map((g) => g.name),
-        ['GLOBAL', '默认代理', '自动选择', '直连'],
-        '极简国内外分流模式策略组应仅保留 GLOBAL、默认代理、自动选择和直连',
+        expectedNames,
+        `极简国内外分流模式策略组应仅保留 ${expectedNames.join('、')}`,
       );
       h.assert(!out.dns['fake-ip-filter'].includes('rule-set:googlefcm'), '不应注入 FCM fake-IP 规则');
       h.assert(!out.rules.some((rule) => /,(Google|AI|Telegram|Steam|AdBlock)$/.test(rule)), '不应生成分流规则');
     }),
   );
+  // Concord 版极简模式额外生成隐藏的智能选择组，包含全部节点并嵌套进默认代理与 GLOBAL
+  if (script.meta.smart) {
+    h.test('极简国内外分流模式生成隐藏的智能选择组（含全部节点）', () =>
+      withOptions(api, { 极简国内外分流模式: true }, () => {
+        const out = api.main(fx.minimalSubscription());
+        const groups = out['proxy-groups'];
+        const smart = groupByName(groups, '智能选择');
+        h.assert(smart, '应生成智能选择组');
+        h.assertEqual(smart.type, 'smart', '智能选择组类型应为 smart');
+        h.assertEqual(smart.hidden, true, '智能选择组应隐藏');
+        h.assertEqual(smart.url, 'https://captive.apple.com', '智能选择组探测 URL 应与其他组一致');
+        h.assertEqual(smart.interval, 600, '智能选择组 interval 应为 600');
+        h.assertEqual(smart.timeout, 5000, '智能选择组 timeout 应为 5000');
+        h.assertEqual(smart['max-failed-times'], 3, '智能选择组 max-failed-times 应为 3');
+        h.assertEqual(smart['empty-fallback'], 'REJECT', '智能选择组 empty-fallback 应为 REJECT');
+        h.assertEqual(smart.tolerance, 50, '智能选择组 tolerance 应为 50');
+        h.assertEqual(smart.lazy, true, '智能选择组 lazy 应为 true');
+        h.assertEqual(smart['exclude-type'], 'direct', '智能选择组应排除 direct');
+        h.assertEqual(
+          smart.icon,
+          'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Smart.svg',
+          '智能选择组图标应为 Smart.svg',
+        );
+        h.assertDeep(
+          smart.proxies,
+          ['🇭🇰 香港 A', '🇯🇵 日本 B', '🇺🇸 美国 C', '🇯🇵 日本 2x 高倍率'],
+          '智能选择组成员应为全部节点',
+        );
+
+        const defaultProxies = groupByName(groups, '默认代理').proxies;
+        h.assert(defaultProxies.includes('智能选择'), '默认代理应包含智能选择组');
+        h.assertDeep(defaultProxies.slice(-2), ['智能选择', '自动选择'], '智能选择组应排在自动选择之前');
+        const globalProxies = groupByName(groups, 'GLOBAL').proxies;
+        h.assert(globalProxies.includes('智能选择'), 'GLOBAL 应包含智能选择组');
+        h.assert(
+          globalProxies.indexOf('智能选择') < globalProxies.indexOf('自动选择'),
+          'GLOBAL 中智能选择组应排在自动选择之前',
+        );
+      }),
+    );
+    h.test('极简国内外分流模式关闭自动选择 → 智能选择组仍生成并嵌套', () =>
+      withOptions(api, { 极简国内外分流模式: true, 自动选择: false }, () => {
+        const out = api.main(fx.minimalSubscription());
+        const groups = out['proxy-groups'];
+        h.assertDeep(
+          groups.map((g) => g.name),
+          ['GLOBAL', '默认代理', '智能选择', '直连'],
+          '关闭自动选择后应保留 GLOBAL、默认代理、智能选择与直连',
+        );
+        const defaultProxies = groupByName(groups, '默认代理').proxies;
+        h.assert(defaultProxies.includes('智能选择'), '默认代理应包含智能选择组');
+        h.assert(!defaultProxies.includes('自动选择'), '默认代理不应包含自动选择组');
+        const globalProxies = groupByName(groups, 'GLOBAL').proxies;
+        h.assert(globalProxies.includes('智能选择'), 'GLOBAL 应包含智能选择组');
+        h.assert(!globalProxies.includes('自动选择'), 'GLOBAL 不应包含自动选择组');
+      }),
+    );
+    h.test('极简国内外分流模式关闭智能选择 → 不生成智能选择组', () =>
+      withOptions(api, { 极简国内外分流模式: true, 智能选择: false }, () => {
+        const out = api.main(fx.minimalSubscription());
+        const groups = out['proxy-groups'];
+        h.assertDeep(
+          groups.map((g) => g.name),
+          ['GLOBAL', '默认代理', '自动选择', '直连'],
+          '关闭智能选择后应保留 GLOBAL、默认代理、自动选择与直连',
+        );
+        h.assert(!groupByName(groups, '默认代理').proxies.includes('智能选择'), '默认代理不应包含智能选择组');
+        h.assert(!groupByName(groups, 'GLOBAL').proxies.includes('智能选择'), 'GLOBAL 不应包含智能选择组');
+      }),
+    );
+  }
   h.test('过滤高倍率节点=true → 移除高倍率节点及组', () =>
     withOptions(api, { 过滤高倍率节点: true }, () => {
       const out = api.main(fx.minimalSubscription());
@@ -998,6 +1072,57 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assert(!groupByName(out['proxy-groups'], '默认代理').proxies.includes('手动选择'), '默认代理不应含手动选择');
     }),
   );
+  // Concord 版正常模式同样提供隐藏的智能选择基础组，与自动选择对齐
+  if (script.meta.smart) {
+    h.test('正常模式生成隐藏的智能选择基础组（含全部节点并与自动选择对齐）', () => {
+      const out = api.main(fx.minimalSubscription());
+      const groups = out['proxy-groups'];
+      const names = groups.map((g) => g.name);
+      const smart = groupByName(groups, '智能选择');
+      const auto = groupByName(groups, '自动选择');
+      h.assert(smart, '应生成智能选择组');
+      h.assertEqual(smart.type, 'smart', '智能选择组类型应为 smart');
+      h.assertEqual(smart.hidden, true, '智能选择组应隐藏');
+      h.assertEqual(smart.url, 'https://captive.apple.com', '智能选择组探测 URL 应与其他组一致');
+      h.assertEqual(smart.interval, 600, '智能选择组 interval 应为 600');
+      h.assertEqual(smart.tolerance, 50, '智能选择组 tolerance 应为 50');
+      h.assertEqual(smart.lazy, true, '智能选择组 lazy 应为 true');
+      h.assertEqual(smart['exclude-type'], 'direct', '智能选择组应排除 direct');
+      h.assertEqual(
+        smart.icon,
+        'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Smart.svg',
+        '智能选择组图标应为 Smart.svg',
+      );
+      h.assertDeep(
+        smart.proxies,
+        ['🇭🇰 香港 A', '🇯🇵 日本 B', '🇺🇸 美国 C', '🇯🇵 日本 2x 高倍率'],
+        '智能选择组成员应为全部节点',
+      );
+      h.assertDeep(smart.proxies, auto.proxies, '智能选择组应与自动选择组包含相同的全部节点');
+      h.assertEqual(names.indexOf('智能选择'), names.indexOf('自动选择') + 1, '智能选择组应紧跟在自动选择组之后');
+
+      const defaultProxies = groupByName(groups, '默认代理').proxies;
+      h.assert(defaultProxies.includes('智能选择'), '默认代理应包含智能选择组');
+      h.assertEqual(
+        defaultProxies.indexOf('智能选择'),
+        defaultProxies.indexOf('自动选择') + 1,
+        '默认代理中智能选择组应紧跟在自动选择组之后',
+      );
+      h.assert(groupByName(groups, 'GLOBAL').proxies.includes('智能选择'), 'GLOBAL 应包含智能选择组');
+      h.assert(groupByName(groups, 'AI').proxies.includes('智能选择'), '分流组应包含智能选择组');
+    });
+    h.test('关闭智能选择基础组 → 移除智能选择组及其引用', () =>
+      withOptions(api, { 智能选择: false }, () => {
+        const out = api.main(fx.minimalSubscription());
+        const groups = out['proxy-groups'];
+        h.assert(!groupByName(groups, '智能选择'), '智能选择组应被移除');
+        h.assert(!groupByName(groups, '默认代理').proxies.includes('智能选择'), '默认代理不应含智能选择');
+        h.assert(!groupByName(groups, 'GLOBAL').proxies.includes('智能选择'), 'GLOBAL 不应含智能选择');
+        h.assert(!groupByName(groups, 'AI').proxies.includes('智能选择'), '分流组不应含智能选择');
+        h.assert(groupByName(groups, '自动选择'), '自动选择组仍应存在');
+      }),
+    );
+  }
   h.test('过滤非地区节点=false → 保留信息节点', () =>
     withOptions(api, { 过滤非地区节点: false }, () => {
       const out = api.main(fx.minimalSubscription());

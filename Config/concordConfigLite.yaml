@@ -277,6 +277,7 @@ proxies_default:
         '默认代理',
         '手动选择',
         '自动选择',
+        '智能选择',
         '香港',
         '日本',
         '美国',
@@ -296,6 +297,7 @@ proxies_direct:
         '默认代理',
         '手动选择',
         '自动选择',
+        '智能选择',
         '直连',
         '香港',
         '日本',
@@ -350,6 +352,7 @@ proxy-groups:
         '家宽节点',
         '手动选择',
         '自动选择',
+        '智能选择',
         '其他节点',
       ]
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Proxy.svg'
@@ -362,6 +365,9 @@ proxy-groups:
 
   - name: '自动选择'
     <<: *group_common_auto
+
+  - name: '智能选择'
+    <<: *group_common_smart
 
   - name: 'Google'
     <<: [*group_common_select, *proxies_default]

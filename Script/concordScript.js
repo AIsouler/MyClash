@@ -16,6 +16,7 @@ const ruleOptionsEnable = {
   // 基础策略组
   手动选择: true, // 是否启用手动选择策略组
   自动选择: true, // 是否启用自动选择策略组
+  智能选择: true, // 是否启用智能选择策略组
   负载均衡: true, // 是否启用负载均衡策略组
 
   // 以下为分流策略配置
@@ -386,6 +387,12 @@ const baseGroups = [
     baseOption: urlTestBaseOption,
     includeAll: true,
     icon: `${iconBaseUrl}Auto.svg`,
+  },
+  {
+    name: '智能选择',
+    baseOption: smartBaseOption,
+    includeAll: true,
+    icon: `${iconBaseUrl}Smart.svg`,
   },
   {
     name: '负载均衡',
@@ -1152,11 +1159,23 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
 
   if (minimalModeEnabled) {
     const autoSelectGroupEnabled = ruleOptionsEnable.自动选择;
+    const smartSelectGroupEnabled = ruleOptionsEnable.智能选择;
+
+    const smartSelectGroup = {
+      ...smartBaseOption,
+      name: '智能选择',
+      proxies: allProxyNames,
+      hidden: true,
+    };
 
     const defaultGroup = {
       ...selectBaseOption,
       name: '默认代理',
-      proxies: [...allProxyNames, ...(autoSelectGroupEnabled ? ['自动选择'] : [])],
+      proxies: [
+        ...allProxyNames,
+        ...(smartSelectGroupEnabled ? ['智能选择'] : []),
+        ...(autoSelectGroupEnabled ? ['自动选择'] : []),
+      ],
       icon: `${iconBaseUrl}Proxy.svg`,
     };
 
@@ -1182,6 +1201,7 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
         '默认代理',
         ...customNodeGroupNames,
         ...(chainGroup ? [chainGroup.name] : []),
+        ...(smartSelectGroupEnabled ? [smartSelectGroup.name] : []),
         ...(autoSelectGroupEnabled ? [autoSelectGroup.name] : []),
         '直连',
       ],
@@ -1190,7 +1210,11 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
 
     return {
       globalGroup,
-      functionalGroups: [defaultGroup, ...(autoSelectGroupEnabled ? [autoSelectGroup] : [])],
+      functionalGroups: [
+        defaultGroup,
+        ...(smartSelectGroupEnabled ? [smartSelectGroup] : []),
+        ...(autoSelectGroupEnabled ? [autoSelectGroup] : []),
+      ],
       functionalRules: [],
       functionalIpRules: [],
       priorityRules: [],

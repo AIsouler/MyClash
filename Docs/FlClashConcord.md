@@ -97,6 +97,15 @@ concord 版各地区手动选择组内默认选中 `地区-智能选择` 组（�
 - 参数：只使用 Concord 支持的 `url`、`interval`、`timeout`、`max-failed-times`、`empty-fallback`、`tolerance`、`lazy`、`exclude-type`；`uselightgbm` / `collectdata` / `sample-rate` / `prefer-asn` 等模型参数会被忽略。
 - 行为：按探测延迟 + 真实流量失败评分，同一站点一小时内粘同一个节点，比 `url-test` 更能避免“测速好但实际超时”；全局「自动选择」组仍保持 `url-test` 不变。
 
+### 全局智能选择组（Concord 版新增）
+
+concord 版脚本在基础策略组中新增了隐藏的 `智能选择` 组（`type: smart`，`include-all: true`，包含全部节点），由 `ruleOptionsEnable.智能选择` 开关控制（默认开启），位置与行为同 `自动选择` 对齐：
+
+- 正常模式：与 `手动选择`、`自动选择` 等基础组一起生成，排在 `自动选择` 之后，并出现在 `默认代理` 与各分流组的成员列表中。
+- 极简分流模式：生成隐藏的 `智能选择` 组，排在 `自动选择` 之前嵌套进 `默认代理` 与 `GLOBAL`；关闭 `自动选择` 时该组仍会生成，关闭 `智能选择` 时不再生成。
+- 静态配置：`Config/concordConfig.yaml` 与 `Config/concordConfigLite.yaml` 使用 `group_common_smart` 锚点定义该组，并同步列在 `proxies_default`、`proxies_direct` 与 `默认代理` 中。
+- mihomo 版没有这个组。
+
 另外，那些只用来挂锚点的容器键（`dns_common`、`rule_providers_common`、`group_common`、`proxies_common`、`group_filter`）已经全部去掉，锚点直接定义在原来的下级键上（如 `chinaDNS: &chinaDNS [...]`）。这些键自身带锚点，Concord 会把它们当作模板键静默丢弃；再多包一层没有锚点的容器，就会每个容器报一条 `unknown_key` 警告，FlClash 会弹出「配置警告」。
 
 如果你想独立运行 `concord run` 并用面板查看状态，自行加回 `external-controller: '127.0.0.1:9090'` 即可，此时它才生效。
