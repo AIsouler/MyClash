@@ -2070,15 +2070,36 @@ function parseListenValue(listenValue) {
 }
 
 /**
- * 回环地址：127.0.0.0/8、::1、::ffff:127.0.0.1、localhost
+ * 回环地址：localhost、127.0.0.0/8、::1、IPv4 映射回环（::ffff:127.0.0.0/104）
+ * 与 mihomo 判定对齐（netip.ParseAddr + Unmap + IsLoopback）：
+ * - listen 的 preResolve 只精确特判 "localhost"，其余 host 必须是合法 IP；
+ * 带点分 IPv4 尾部时先转成两组十六进制，使展开 / 混合压缩写法都能归一到 ::ffff:7fxx:yyyy。
  */
 function isLoopbackHost(host) {
-  return (
-    host === 'localhost' ||
-    host === '::1' ||
-    host === '::ffff:127.0.0.1' ||
-    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
-  );
+  if (host === 'localhost') return true;
+
+  const isLoopbackIpv4 = (address) => address.startsWith('127.') && isIpAddress(address);
+  if (isLoopbackIpv4(host)) return true;
+  if (!host.includes(':')) return false;
+
+  const zoneIndex = host.indexOf('%');
+  if (zoneIndex !== -1) {
+    if (zoneIndex === host.length - 1) return false;
+    host = host.slice(0, zoneIndex);
+  }
+
+  const lastColon = host.lastIndexOf(':');
+  const tail = host.slice(lastColon + 1);
+  let normalized = host;
+  if (tail.includes('.')) {
+    if (!isLoopbackIpv4(tail)) return false;
+    const octets = tail.split('.').map(Number);
+    const hexTail = `${((octets[0] << 8) | octets[1]).toString(16)}:${((octets[2] << 8) | octets[3]).toString(16)}`;
+    normalized = `${host.slice(0, lastColon + 1)}${hexTail}`;
+  }
+
+  normalized = canonicalIp(normalized);
+  return normalized === '::1' || /^::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}$/.test(normalized);
 }
 
 /**

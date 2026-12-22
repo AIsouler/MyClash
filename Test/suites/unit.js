@@ -5,7 +5,8 @@ const { withOptions } = require('../lib/options');
 /**
  * 纯函数单元测试，四个脚本共用。
  * 覆盖：matchDomainPattern / getMatchedNodeGroups / toMatchableName / normalizeProxyName /
- *      buildCustomGroup / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / isIpAddress / simplifyDomainPolicy
+ *      buildCustomGroup / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / isIpAddress /
+ *      isLoopbackHost / simplifyDomainPolicy
  */
 function runUnitTests(h, api) {
   h.section('单元测试 · matchDomainPattern（域名规则匹配）');
@@ -240,6 +241,56 @@ function runUnitTests(h, api) {
       '',
     ]) {
       h.assert(!api.isIpAddress(value), `${JSON.stringify(value)} 不应识别为 IP`);
+    }
+  });
+
+  h.section('单元测试 · isLoopbackHost（回环地址识别，入参为解析归一化后的 host）');
+  h.test('回环地址识别：localhost / 127.0.0.0/8 / ::1 / IPv4 映射', () => {
+    for (const value of [
+      'localhost',
+      '127.0.0.1',
+      '127.0.0.2',
+      '127.255.255.255',
+      '::1',
+      '::ffff:127.0.0.1',
+      '::ffff:127.0.0.2',
+      '::ffff:127.255.255.255',
+      '0:0:0:0:0:ffff:127.0.0.1',
+      '0::ffff:127.0.0.1',
+      '0:0::ffff:127.0.0.2',
+      '0000:0000:0000:0000:0000:ffff:127.0.0.1',
+      '::ffff:7f00:1',
+      '::1%lo',
+      '::ffff:127.0.0.1%lo',
+    ]) {
+      h.assert(api.isLoopbackHost(value), `${JSON.stringify(value)} 应识别为回环地址`);
+    }
+  });
+  h.test('非回环或 mihomo 不支持的形式拒绝识别', () => {
+    for (const value of [
+      'example.com',
+      'localhost.',
+      'foo.localhost',
+      'localhost.localdomain',
+      '127.0.0.256',
+      '127.0.0.01',
+      '127.0.0',
+      '127.0.0.1.1',
+      '127.0.0.1:53',
+      '127.0.0.1%lo',
+      '128.0.0.1',
+      '0.0.0.0',
+      '::',
+      '::2',
+      '::1%',
+      '::127.0.0.1',
+      '::ffff:128.0.0.1',
+      '::ffff:127.0.0.256',
+      '::ffff:7f0:1',
+      '::ffff:7f00:10000',
+      '',
+    ]) {
+      h.assert(!api.isLoopbackHost(value), `${JSON.stringify(value)} 不应识别为回环地址`);
     }
   });
 

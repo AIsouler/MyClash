@@ -18,6 +18,7 @@ const EXPORT_SUFFIX = `
   applyHostsToProxies,
   stripDnsSuffix,
   isIpAddress,
+  isLoopbackHost,
   simplifyDomainPolicy,
   getMatchedNodeGroups,
   toMatchableName,
