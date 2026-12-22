@@ -784,7 +784,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       const smart = groupByName(groups, '香港-智能选择');
       h.assert(smart, '应生成香港-智能选择组');
       h.assertEqual(smart.type, 'smart', 'Smart 组类型应为 smart');
-      h.assertEqual(smart.url, 'https://www.apple.com/library/test/success.html', 'Smart 组探测 URL 应与其他组一致');
+      h.assertEqual(smart.url, 'https://captive.apple.com', 'Smart 组探测 URL 应与其他组一致');
       h.assertEqual(smart.interval, 600, 'Smart 组 interval 应为 600');
       h.assertEqual(smart.timeout, 5000, 'Smart 组 timeout 应为 5000');
       h.assertEqual(smart['max-failed-times'], 3, 'Smart 组 max-failed-times 应为 3');

@@ -13,7 +13,7 @@ proxy_providers_common:
     interval: 86400,
     proxy: DIRECT,
     exclude-type: 'direct|reject|rematch|dns',
-    health-check: { enable: true, url: https://www.apple.com/library/test/success.html, interval: 600, lazy: true },
+    health-check: { enable: true, url: https://captive.apple.com, interval: 600, lazy: true },
   }
 
 # 全局过滤节点
@@ -262,7 +262,7 @@ group_common_select:
     timeout: 5000,
     max-failed-times: 3,
     empty-fallback: REJECT,
-    url: 'https://www.apple.com/library/test/success.html',
+    url: 'https://captive.apple.com',
   }
 
 group_common_auto:
@@ -272,7 +272,7 @@ group_common_auto:
     timeout: 5000,
     max-failed-times: 3,
     empty-fallback: REJECT,
-    url: 'https://www.apple.com/library/test/success.html',
+    url: 'https://captive.apple.com',
     lazy: true,
     tolerance: 50,
     include-all: true,

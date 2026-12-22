@@ -326,7 +326,7 @@ const baseRuleProviders = {
 // 策略组公共配置
 const groupBaseOption = {
   timeout: 5000,
-  url: 'https://www.apple.com/library/test/success.html',
+  url: 'https://captive.apple.com',
   'max-failed-times': 3,
   'empty-fallback': 'REJECT',
 };
