@@ -107,7 +107,7 @@ concord 版各地区手动选择组内默认选中 `地区-智能选择` 组（�
 
 这些是 Concord 与 mihomo 的固有差异，和本仓库的配置无关，遇到时不必当成故障：
 
-- **不支持的节点不会让整份配置失败**，而是被单独「搁置」并告警。Easytier、Zerotier、Sudoku、kcp 系传输、restls / kcptun 等插件、部分少见 SS 加密（`aes-192-gcm`、`2022-blake3-aes-*-ccm`、`aegis-*`、`lea-*-gcm` 等）、Hysteria 的 `faketcp` 都在此列；`proxies` 里的 `type: tailscale` 也会被搁置（改用 `mesh.tailscale`），`ws-path` / `ws-headers`、`global-client-fingerprint` 这些已移除的老键不再认。若某个策略组因此变空、或你选中的节点被搁置，该组会直接拒绝连接，不会自动改选别的节点（除非配置了 `empty-fallback`，本仓库配置为 `REJECT`）。
+- **不支持的节点不会让整份配置失败**，而是被单独「搁置」并告警。Easytier、Zerotier、Sudoku、kcp 系传输、restls / kcptun 等插件、部分少见 SS 加密（`aes-192-gcm`、`2022-blake3-aes-*-ccm`、`aegis-*`、`lea-*-gcm` 等）、Hysteria 的 `faketcp` 都在此列；`proxies` 里的 `type: tailscale` 也会被搁置（改用 `mesh.tailscale`），因此本仓库 concord 脚本与配置会主动过滤 `tailscale` 类型节点；`ws-path` / `ws-headers`、`global-client-fingerprint` 这些已移除的老键不再认。若某个策略组因此变空、或你选中的节点被搁置，该组会直接拒绝连接，不会自动改选别的节点（除非配置了 `empty-fallback`，本仓库配置为 `REJECT`）。
 - **但 OpenVPN、MASQUE（WARP）、WireGuard、SSH、NaiveProxy、SSR 是支持的**，只是各有取舍：OpenVPN 只校验 `ca`、不应用服务端推送的路由 / `redirect-gateway` / DNS；MASQUE 的 `remote-dns-resolve` 只接受字面 UDP/TCP 名字服务器；SSH 不支持 RSA 主机密钥。机场用这些协议时不必担心整份配置失效。
 - **拨号不重试**。mihomo 会在 5 秒内重试最多 10 次，Concord 一条连接只拨一次，失败即失败，弱网下体感是切换变干脆、但偶发失败不再自愈。
 - **`GEOIP` 只认 mmdb**。`geodata-mode`、`geox-url.geoip` 被忽略；只存在于自定义 `GeoIP.dat` 里的代码不会匹配。本仓库不使用 `GEOIP` 规则，不受影响。

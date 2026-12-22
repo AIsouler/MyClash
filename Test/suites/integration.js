@@ -28,6 +28,25 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     h.assert(n.includes('🇯🇵 JAPAN-02'));
     h.assert(n.includes('🇸🇬 SG 01 | 新加坡'));
   });
+  // Concord 不支持 proxies 里的 type: tailscale（会被内核搁置），脚本主动过滤；mihomo 支持该类型故不过滤
+  if (script.meta.filterTailscale) {
+    h.test('节点过滤：剔除 tailscale 类型节点', () => {
+      const cfg = fx.minimalSubscription();
+      cfg.proxies.push({ name: '🇭🇰 香港 TS', type: 'tailscale', hostname: 'hk-ts', 'state-dir': './tailscale' });
+      const out = api.main(cfg);
+      const n = proxyNames(out.proxies);
+      h.assert(!n.includes('🇭🇰 香港 TS'), '不应包含 tailscale 类型节点');
+      h.assert(n.includes('🇭🇰 香港 A'), '普通节点应保留');
+      for (const g of out['proxy-groups']) {
+        h.assert(!g.proxies.includes('🇭🇰 香港 TS'), `策略组 ${g.name} 不应包含 tailscale 节点`);
+      }
+      h.assertThrows(
+        () =>
+          api.main({ proxies: [{ name: '🇭🇰 香港 TS', type: 'tailscale', hostname: 'hk-ts', 'state-dir': './ts' }] }),
+        /未找到任何代理节点/,
+      );
+    });
+  }
   h.test('dialer-proxy 引用修复：重命名同步 / 存活保留 / 被过滤移除', () => {
     const out = api.main(fx.typicalSubscription());
     // 指向被重命名节点 → 引用同步更新
