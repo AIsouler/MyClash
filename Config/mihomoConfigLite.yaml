@@ -12,7 +12,7 @@ proxy_providers_common:
     type: http,
     interval: 86400,
     proxy: DIRECT,
-    exclude-type: 'DIRECT|REJECT|REMATCH',
+    exclude-type: 'direct|reject|rematch|dns',
     health-check: { enable: true, url: https://www.apple.com/library/test/success.html, interval: 600, lazy: true },
   }
 
@@ -276,7 +276,7 @@ group_common_auto:
     lazy: true,
     tolerance: 50,
     include-all: true,
-    exclude-type: 'DIRECT',
+    exclude-type: 'direct',
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Auto.svg',
     hidden: true,
   }
@@ -369,7 +369,7 @@ proxy-groups:
   - name: '手动选择'
     <<: *group_common_select
     include-all: true
-    exclude-type: 'DIRECT'
+    exclude-type: 'direct'
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Static.svg'
 
   - name: '自动选择'
@@ -473,7 +473,7 @@ proxy-groups:
   - name: '其他节点'
     <<: [*group_common_select, *exclude_filter]
     include-all: true
-    exclude-type: 'DIRECT'
+    exclude-type: 'direct'
     proxies: ['其他节点-自动选择']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/WorldMap.svg'
   - name: '其他节点-自动选择'

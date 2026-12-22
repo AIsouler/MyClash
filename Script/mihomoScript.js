@@ -361,7 +361,7 @@ const urlTestBaseOption = {
   interval: 600,
   lazy: true,
   tolerance: 50,
-  'exclude-type': 'DIRECT',
+  'exclude-type': 'direct',
   icon: `${iconBaseUrl}Auto.svg`,
   hidden: true,
 };
@@ -373,7 +373,7 @@ const loadBalanceBaseOption = {
   interval: 600,
   lazy: true,
   strategy: 'sticky-sessions',
-  'exclude-type': 'DIRECT',
+  'exclude-type': 'direct',
   icon: `${iconBaseUrl}RoundRobin.svg`,
   hidden: true,
 };
@@ -939,7 +939,7 @@ function filterAndNormalizeProxies(config) {
 
   const filteredRawProxies = originalProxies.filter((proxy) => {
     const type = String(proxy.type ?? '').toLowerCase();
-    if (type === 'direct' || type === 'reject' || type === 'rematch') return false;
+    if (type === 'direct' || type === 'reject' || type === 'rematch' || type === 'dns') return false;
 
     const matchableName = toMatchableName(proxy.name);
     const matchedNodeGroups = getMatchedNodeGroups(proxy.name);

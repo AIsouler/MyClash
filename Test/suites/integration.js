@@ -28,6 +28,17 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     h.assert(n.includes('🇯🇵 JAPAN-02'));
     h.assert(n.includes('🇸🇬 SG 01 | 新加坡'));
   });
+  h.test('节点过滤：剔除 dns 类型节点', () => {
+    const cfg = fx.minimalSubscription();
+    cfg.proxies.push({ name: 'DNS', type: 'dns' });
+    const out = api.main(cfg);
+    const n = proxyNames(out.proxies);
+    h.assert(!n.includes('DNS'), '不应包含 dns 类型节点');
+    h.assert(n.includes('🇭🇰 香港 A'), '普通节点应保留');
+    for (const g of out['proxy-groups']) {
+      h.assert(!g.proxies.includes('DNS'), `策略组 ${g.name} 不应包含 dns 节点`);
+    }
+  });
   // Concord 不支持 proxies 里的 type: tailscale（会被内核搁置），脚本主动过滤；mihomo 支持该类型故不过滤
   if (script.meta.filterTailscale) {
     h.test('节点过滤：剔除 tailscale 类型节点', () => {
@@ -740,7 +751,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assertEqual(smart['empty-fallback'], 'REJECT', 'Smart 组 empty-fallback 应为 REJECT');
       h.assertEqual(smart.tolerance, 50, 'Smart 组 tolerance 应为 50');
       h.assertEqual(smart.lazy, true, 'Smart 组 lazy 应为 true');
-      h.assertEqual(smart['exclude-type'], 'DIRECT', 'Smart 组应排除 DIRECT');
+      h.assertEqual(smart['exclude-type'], 'direct', 'Smart 组应排除 direct');
       h.assertEqual(smart.hidden, true, 'Smart 组应隐藏');
       h.assertEqual(
         smart.icon,

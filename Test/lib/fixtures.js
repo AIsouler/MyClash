@@ -145,13 +145,14 @@ function emptySubscription() {
   return { proxies: [] };
 }
 
-/** 全部为会被过滤的节点（信息节点 + rematch 类型），开启过滤时会全部被剔除 */
+/** 全部为会被过滤的节点（信息节点 + rematch / dns 类型），开启过滤时会全部被剔除 */
 function allFilteredSubscription() {
   return {
     proxies: [
       { name: '官方网站', type: 'ss', server: '2.2.2.1', port: 443, cipher: 'aes-256-gcm', password: 'x' },
       { name: '剩余流量', type: 'ss', server: '2.2.2.2', port: 443, cipher: 'aes-256-gcm', password: 'x' },
       { name: 'REMATCH', type: 'rematch' },
+      { name: 'DNS', type: 'dns' },
     ],
   };
 }
