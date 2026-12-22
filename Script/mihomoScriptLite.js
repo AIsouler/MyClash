@@ -1773,6 +1773,26 @@ function isSingleLocalListenDns(dnsValue, listen) {
 }
 
 /**
+ * 判断 DNS 是否应被过滤：system、本地回环地址、指向本地监听、常见公共 DNS
+ * listen 为 parseListenValue 的解析结果
+ */
+function isCommonDns(dns, listen) {
+  const value = String(dns ?? '')
+    .trim()
+    .toLowerCase();
+  if (value.length === 0) return false;
+  if (value === 'system' || value === 'system://') return true;
+
+  const target = parseDnsAddress(value);
+  if (isLoopbackHost(target.host) || isLocalListenTarget(target, listen)) return true;
+
+  return (
+    target.host.length > 0 &&
+    (commonDnsIps.has(target.host) || commonDnsKeywords.some((keyword) => target.host.includes(keyword)))
+  );
+}
+
+/**
  * 构建 DNS 与 hosts：保留私有 DNS、节点域名 policy/fake-ip-filter，并按 hosts 改写节点 server
  * hosts 改写条件（满足任意一个即可）：
  * 1. proxy-server-nameserver 不存在或为空
@@ -1819,27 +1839,11 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
 
   const matchProxyDomain = createDomainMatcher(proxyDomains);
 
-  const isCommonDns = (dns) => {
-    const value = String(dns ?? '')
-      .trim()
-      .toLowerCase();
-    if (value.length === 0) return false;
-    if (value === 'system' || value === 'system://') return true;
-
-    const target = parseDnsAddress(value);
-    if (isLocalListenTarget(target, listen)) return true;
-
-    return (
-      target.host.length > 0 &&
-      (commonDnsIps.has(target.host) || commonDnsKeywords.some((keyword) => target.host.includes(keyword)))
-    );
-  };
-
   const privateDns = [
     ...new Set(
       [...toNonEmptyList(originalDnsConfig['nameserver']), ...proxyServerNameservers]
         .map(stripDnsSuffix)
-        .filter((dns) => dns.length > 0 && !isCommonDns(dns)),
+        .filter((dns) => dns.length > 0 && !isCommonDns(dns, listen)),
     ),
   ];
 

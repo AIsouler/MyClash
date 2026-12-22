@@ -533,6 +533,30 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       'policy 条目按原样保留，不再丢弃',
     );
   });
+  h.test('私有 DNS 提取：本地回环地址即使无 listen 或端口不一致也一律过滤', () => {
+    const privateDns = 'https://private.example.org/dns-query';
+    for (const listen of [undefined, '10.0.0.1:7874']) {
+      const cfg = fx.minimalSubscription();
+      cfg.dns = {
+        nameserver: [
+          'udp://127.0.0.1:5353',
+          'udp://127.0.0.2:5353',
+          'udp://[::1]:5353',
+          'udp://localhost:5353',
+          'udp://[::ffff:127.0.0.1]:5353',
+          'udp://[0:0:0:0:0:ffff:127.0.0.1]:5353',
+          privateDns,
+        ],
+      };
+      if (listen) cfg.dns.listen = listen;
+      const policy = api.main(cfg).dns['proxy-server-nameserver-policy'];
+      const serialized = JSON.stringify(policy);
+      for (const blocked of ['127.0.0.1', '127.0.0.2', '::1', 'localhost', '::ffff:127.0.0.1']) {
+        h.assert(!serialized.includes(blocked), `本地回环 ${blocked} 应被过滤`);
+      }
+      h.assertDeep(policy['.example.com'], [privateDns]);
+    }
+  });
   h.test('公共 DNS 判定按 host：路径/查询串中的关键字不误伤，IPv6 展开写法可识别', () => {
     const cfg = fx.minimalSubscription();
     cfg.dns = {

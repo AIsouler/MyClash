@@ -49,6 +49,7 @@ pnpm install
 - `stripDnsSuffix`：`#` 策略组后缀处理（后缀含 direct/直连 时规范化为 `#DIRECT`，否则剥离；前缀为空时返回空串）
 - `isIpAddress`：IP 地址严格校验（IPv4 每段 0-255 且不允许前导零；IPv6 支持压缩写法、方括号、zone id 与内嵌 IPv4；拒绝 `host:port`、域名等非 IP 字符串）
 - `isLoopbackHost`：回环地址识别（对齐 mihomo 的 `netip.ParseAddr + Unmap().IsLoopback()`：`127.0.0.0/8`、`::1`、IPv4 映射回环 `::ffff:127.0.0.0/104`（含压缩 / 展开 / 混合写法与 IPv6 zone），以及 `localhost`；不识别 `localhost.`、`*.localhost` 与非法 IPv4 格式）
+- `isCommonDns`：需过滤的 DNS 判定（`system`、常见公共 DNS、任意本地回环地址（端口 / `listen` 不匹配也过滤）、与 `listen` host/端口一致的本地监听地址；空值与私有 DNS 不过滤）
 - `simplifyDomainPolicy`：相同 DNS 的节点域名按后缀压缩为 `.` 规则（只覆盖子域，不吞掉后缀本身），不同 DNS 或不足三段时保留精确规则
 - `getMatchedNodeGroups`：香港 / 日本 / 美国 / 新加坡 / 台湾以及低/高倍率匹配；家宽关键词匹配；名称夹零宽/不可见字符时倍率匹配仍生效
 - `toMatchableName`：取节点名「可用于匹配」的形式——剥离零宽/不可见字符（含双向控制符、隐形运算符、隔离符、谚文填充符、BOM），保留 ZWJ/ZWNJ 与变体选择符；仅供正则匹配使用，不改动原节点名
@@ -61,7 +62,7 @@ pnpm install
 - 节点过滤（direct/reject/rematch/dns/信息节点，Concord 版另过滤 tailscale）、标准化补国旗、dialer-proxy 修复
 - 节点名含零宽字符（`invisibleCharsSubscription`）：地区识别、信息节点过滤、倍率判断均不受影响；且节点名**不被改写**（不可见字符原样保留，只额外补国旗），dialer-proxy 引用照常同步
 - GLOBAL 策略组聚合所有策略组
-- DNS 与 hosts（`default-nameserver` 与 `proxy-server-nameserver` 分别使用固定公共 DNS；私有 DNS 取自 `nameserver` 与 `proxy-server-nameserver` 的并集，剔除公共 DNS 与指向本地监听的地址后剥离 `#` 后缀；节点域名策略合并 `nameserver-policy` 与 `proxy-server-nameserver-policy`（同名键后者覆盖）；公共 DNS 过滤按 host 判定：IP 归一化后精确比对、域名只匹配 host 关键字，路径/查询串中的关键字不参与；指向本地监听的 DNS（判定规则见下）一并过滤）
+- DNS 与 hosts（`default-nameserver` 与 `proxy-server-nameserver` 分别使用固定公共 DNS；私有 DNS 取自 `nameserver` 与 `proxy-server-nameserver` 的并集，剔除公共 DNS、本地回环地址与指向本地监听的地址后剥离 `#` 后缀；节点域名策略合并 `nameserver-policy` 与 `proxy-server-nameserver-policy`（同名键后者覆盖）；公共 DNS 过滤按 host 判定：IP 归一化后精确比对、域名只匹配 host 关键字，路径/查询串中的关键字不参与；指向本地监听的 DNS（判定规则见下）一并过滤）
   - hosts 改写条件（满足任意一个即可）：
     - `proxy-server-nameserver` **不存在**（缺失、空数组、空串、空白串、只含空值统一按「不存在」处理）→ **无条件**按 hosts 改写
     - `proxy-server-nameserver` **仅有一个条目**且该条目指向本地监听 → 全量改写。本地监听判定：`listen` 必须写成 `host:port`（未写端口一律不判定）；DNS 端口需与 `listen` 一致（DNS 未写端口按 53，不按协议区分）；host 相同，或 DNS 为回环地址且 `listen` 为通配（`0.0.0.0` / `::`）或回环地址

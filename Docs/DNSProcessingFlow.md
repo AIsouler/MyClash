@@ -40,7 +40,7 @@ flowchart TD
     Q2 -. 怎么判 .-> LS1
     Q3 -. 怎么判 .-> LS1
 
-    G --> H["收集私有 DNS<br/>nameserver + psn 合并<br/>去掉 # 后缀 → 去空值<br/>再剔掉公共 DNS<br/>和本地监听地址"]
+    G --> H["收集私有 DNS<br/>nameserver + psn 合并<br/>去掉 # 后缀 → 去空值<br/>再剔掉公共 DNS、回环地址<br/>和本地监听地址"]
     H --> I["逐条看 policy 条目"]
     I --> P1{"键命中某个节点域名？"}
     P1 -->|否| P5["看下一条"]

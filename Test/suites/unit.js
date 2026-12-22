@@ -6,7 +6,7 @@ const { withOptions } = require('../lib/options');
  * 纯函数单元测试，四个脚本共用。
  * 覆盖：matchDomainPattern / getMatchedNodeGroups / toMatchableName / normalizeProxyName /
  *      buildCustomGroup / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / isIpAddress /
- *      isLoopbackHost / simplifyDomainPolicy
+ *      isLoopbackHost / isCommonDns / simplifyDomainPolicy
  */
 function runUnitTests(h, api) {
   h.section('单元测试 · matchDomainPattern（域名规则匹配）');
@@ -291,6 +291,40 @@ function runUnitTests(h, api) {
       '',
     ]) {
       h.assert(!api.isLoopbackHost(value), `${JSON.stringify(value)} 不应识别为回环地址`);
+    }
+  });
+
+  h.section('单元测试 · isCommonDns（公共 DNS / 本地 DNS 过滤）');
+  const noListen = { host: '', port: '' };
+  const nonLoopbackListen = { host: '10.0.0.1', port: '7874' };
+  h.test('system、常见公共 DNS、本地回环与本地监听判定为需过滤', () => {
+    for (const value of [
+      'system',
+      'system://',
+      '223.5.5.5',
+      'https://dns.alidns.com/dns-query',
+      'https://[2a09:0:0:0:0:0:0:0]/dns-query',
+      'udp://127.0.0.1:5353',
+      'udp://127.0.0.2:5353',
+      'udp://[::1]:5353',
+      'udp://[0:0:0:0:0:0:0:1]:5353',
+      'udp://localhost:5353',
+      'udp://[::ffff:127.0.0.1]:5353',
+      'udp://[::ffff:7f00:1]:5353',
+    ]) {
+      h.assert(api.isCommonDns(value, noListen), `${JSON.stringify(value)} 应判定为需过滤`);
+    }
+    h.assert(api.isCommonDns('udp://10.0.0.1:7874', nonLoopbackListen), '与 listen host/port 一致的 DNS 应过滤');
+  });
+  h.test('空值、私有 DNS 与非匹配的本地监听地址不做过滤', () => {
+    for (const value of [
+      '',
+      null,
+      'https://private.example.org/alidns/dns-query',
+      'https://private.example.org/dns-query?tag=doh.pub',
+      'udp://10.0.0.1:5353',
+    ]) {
+      h.assert(!api.isCommonDns(value, nonLoopbackListen), `${JSON.stringify(value)} 不应判定为需过滤`);
     }
   });
 
