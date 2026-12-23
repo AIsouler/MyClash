@@ -678,6 +678,84 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     h.assertDeep(out.hosts['services.googleapis.cn'], 'services.googleapis.com');
   });
 
+  // ---------------- 分流组 DNS 策略 ----------------
+  h.section('集成测试 · 分流组 DNS 策略');
+  // 各分流组的域名规则集 → nameserver-policy 键名与对应分流策略组
+  const splitGroupDomainProviders = [
+    ['youtube', 'YouTube'],
+    ['google', 'Google'],
+    ['ai', 'AI'],
+    ['github', 'GitHub'],
+    ['telegram', 'Telegram'],
+    ['tiktok', 'TikTok'],
+    ['twitter', 'Twitter'],
+    ['reddit', 'Reddit'],
+    ['meta', 'Meta'],
+    ['line', 'Line'],
+    ['netflix', 'Netflix'],
+    ['cryptocurrency', 'Crypto'],
+    ['paypal', 'PayPal'],
+    ['patreon', 'Patreon'],
+  ];
+  // 包含直连节点的分流组（加回“直连”成员）同样不写入 nameserver-policy
+  const directGroupDomainProviders = [
+    ['googlefcm', 'FCM'],
+    ['microsoft', 'Microsoft'],
+    ['apple', 'Apple'],
+    ['steam', 'Steam'],
+    ['emby', 'Emby'],
+    ['pikpak', 'PikPak'],
+    ['spotify', 'Spotify'],
+    ['ehentai', 'EHentai'],
+  ];
+  h.test('已启用分流组的域名规则集按 foreignDns#分组 写入 nameserver-policy，且位于 cn 之前', () => {
+    const out = api.main(fx.typicalSubscription());
+    const policy = out.dns['nameserver-policy'];
+    const keys = Object.keys(policy);
+    const cnIndex = keys.indexOf('rule-set:cn');
+    h.assert(cnIndex !== -1, '应保留 rule-set:cn');
+
+    for (const [providerName, groupName] of splitGroupDomainProviders) {
+      // 精简版只包含部分分流组：规则集不存在时跳过
+      if (!(providerName in out['rule-providers'])) continue;
+
+      const key = `rule-set:${providerName}`;
+      h.assertDeep(
+        policy[key],
+        [`1.1.1.1#${groupName}`, `https://dns.google/dns-query#${groupName}`],
+        `${key} 应使用对应分流组代理解析`,
+      );
+      h.assert(keys.indexOf(key) < cnIndex, `${key} 应位于 rule-set:cn 之前`);
+    }
+
+    for (const [providerName, groupName] of directGroupDomainProviders) {
+      if (!(providerName in out['rule-providers'])) continue;
+      h.assert(
+        !(`rule-set:${providerName}` in policy),
+        `包含直连节点的分流组（${groupName}）不应写入 nameserver-policy`,
+      );
+    }
+
+    h.assert('rule-set:google' in policy, '应写入 Google 域名规则集策略');
+    h.assert(!('rule-set:google_ip' in policy), 'IP 规则集不应写入 nameserver-policy');
+    h.assert(!('rule-set:category-ads' in policy), '拒绝类分流组（AdBlock）不应写入 nameserver-policy');
+  });
+  h.test('分流组自定义开关关闭时不写入对应 DNS 策略', () =>
+    withOptions(api, { Google: false }, () => {
+      const out = api.main(fx.typicalSubscription());
+      const policy = out.dns['nameserver-policy'];
+      h.assert(!('rule-set:google' in policy), '关闭 Google 分流组后不应写入对应规则集策略');
+      h.assert(!('google' in out['rule-providers']), '关闭 Google 分流组后不应生成对应规则集');
+      h.assertDeep(policy['rule-set:cn'], ['223.5.5.5#DIRECT', '119.29.29.29#DIRECT'], 'cn 策略应保持不变');
+    }),
+  );
+  h.test('极简国内外分流模式不写入分流组 DNS 策略', () =>
+    withOptions(api, { 极简国内外分流模式: true }, () => {
+      const out = api.main(fx.typicalSubscription());
+      h.assertDeep(Object.keys(out.dns['nameserver-policy']), ['*', 'rule-set:private', 'rule-set:cn']);
+    }),
+  );
+
   // ---------------- 配置选项切换 ----------------
   h.section('集成测试 · 配置选项切换');
   h.test('default-selected 只指向组内成员：无对应地区组时不下发', () => {
