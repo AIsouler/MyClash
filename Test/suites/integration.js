@@ -802,7 +802,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
         h.assertEqual(smart.timeout, 5000, '智能选择组 timeout 应为 5000');
         h.assertEqual(smart['max-failed-times'], 3, '智能选择组 max-failed-times 应为 3');
         h.assertEqual(smart['empty-fallback'], 'REJECT', '智能选择组 empty-fallback 应为 REJECT');
-        h.assertEqual(smart.tolerance, 50, '智能选择组 tolerance 应为 50');
+        h.assertEqual(smart.tolerance, 30, '智能选择组 tolerance 应为 30');
         h.assertEqual(smart.lazy, true, '智能选择组 lazy 应为 true');
         h.assertEqual(smart['exclude-type'], 'direct', '智能选择组应排除 direct');
         h.assertEqual(
@@ -932,7 +932,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assertEqual(smart.timeout, 5000, 'Smart 组 timeout 应为 5000');
       h.assertEqual(smart['max-failed-times'], 3, 'Smart 组 max-failed-times 应为 3');
       h.assertEqual(smart['empty-fallback'], 'REJECT', 'Smart 组 empty-fallback 应为 REJECT');
-      h.assertEqual(smart.tolerance, 50, 'Smart 组 tolerance 应为 50');
+      h.assertEqual(smart.tolerance, 30, 'Smart 组 tolerance 应为 30');
       h.assertEqual(smart.lazy, true, 'Smart 组 lazy 应为 true');
       h.assertEqual(smart['exclude-type'], 'direct', 'Smart 组应排除 direct');
       h.assertEqual(smart.hidden, true, 'Smart 组应隐藏');
@@ -1151,7 +1151,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assertEqual(smart.hidden, true, '智能选择组应隐藏');
       h.assertEqual(smart.url, 'https://captive.apple.com', '智能选择组探测 URL 应与其他组一致');
       h.assertEqual(smart.interval, 600, '智能选择组 interval 应为 600');
-      h.assertEqual(smart.tolerance, 50, '智能选择组 tolerance 应为 50');
+      h.assertEqual(smart.tolerance, 30, '智能选择组 tolerance 应为 30');
       h.assertEqual(smart.lazy, true, '智能选择组 lazy 应为 true');
       h.assertEqual(smart['exclude-type'], 'direct', '智能选择组应排除 direct');
       h.assertEqual(

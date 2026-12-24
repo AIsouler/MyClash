@@ -336,7 +336,7 @@ const smartBaseOption = {
   type: 'smart',
   interval: 600,
   lazy: true,
-  tolerance: 50,
+  tolerance: 30,
   'exclude-type': 'direct',
   icon: `${iconBaseUrl}Smart.svg`,
   hidden: true,

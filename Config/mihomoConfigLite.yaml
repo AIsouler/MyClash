@@ -262,7 +262,7 @@ group_common_auto:
     empty-fallback: REJECT,
     url: 'https://captive.apple.com',
     lazy: true,
-    tolerance: 50,
+    tolerance: 30,
     include-all: true,
     exclude-type: 'direct',
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Auto.svg',
