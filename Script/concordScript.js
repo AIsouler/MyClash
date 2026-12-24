@@ -15,7 +15,6 @@
 const ruleOptionsEnable = {
   // 基础策略组
   手动选择: true, // 是否启用手动选择策略组
-  自动选择: true, // 是否启用自动选择策略组
   智能选择: true, // 是否启用智能选择策略组
 
   // 以下为分流策略配置
@@ -53,7 +52,6 @@ const ruleOptionsEnable = {
 
   // 以下为非分流策略配置
   极简国内外分流模式: false, // 是否启用极简国内外分流模式
-  生成地区自动选择组: true, // 是否生成地区自动选择策略组
   生成地区智能选择组: true, // 是否生成地区智能选择策略组
   隐藏地区手动选择组: false, // 是否隐藏地区手动选择策略组
   生成高低倍率组: true, // 是否生成低倍率/高倍率策略组
@@ -332,18 +330,6 @@ const selectBaseOption = {
   type: 'select',
 };
 
-// url-test策略组通用配置
-const urlTestBaseOption = {
-  ...groupBaseOption,
-  type: 'url-test',
-  interval: 600,
-  lazy: true,
-  tolerance: 50,
-  'exclude-type': 'direct',
-  icon: `${iconBaseUrl}Auto.svg`,
-  hidden: true,
-};
-
 // 智能选择（Smart）策略组通用配置
 const smartBaseOption = {
   ...groupBaseOption,
@@ -363,12 +349,6 @@ const baseGroups = [
     baseOption: selectBaseOption,
     includeAll: true,
     icon: `${iconBaseUrl}Static.svg`,
-  },
-  {
-    name: '自动选择',
-    baseOption: urlTestBaseOption,
-    includeAll: true,
-    icon: `${iconBaseUrl}Auto.svg`,
   },
   {
     name: '智能选择',
@@ -944,49 +924,41 @@ function filterAndNormalizeProxies(config) {
 // ---构建地区组和倍率组---
 
 /**
- * 构建节点策略组（地区/倍率/家宽/其他），可附带自动选择组与智能选择（Smart）组
+ * 构建节点策略组（地区/倍率/家宽/其他），可附带智能选择（Smart）组
  *
  * @param {string} name 策略组名称
  * @param {string} icon 策略组图标 URL
  * @param {string[]} proxies 组内代理节点名称列表
  */
 function createNodeGroup(name, icon, proxies) {
-  const generateAutoSelectEnabled = ruleOptionsEnable.生成地区自动选择组;
   const generateSmartSelectEnabled = ruleOptionsEnable.生成地区智能选择组;
   const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;
 
-  const urlTestName = `${name}-自动选择`;
-  const smartName = `${name}-智能选择`;
-  const nestedProxies = [];
-  const nestedGroups = [];
-
   if (generateSmartSelectEnabled) {
-    nestedProxies.push(smartName);
-    nestedGroups.push({
-      ...smartBaseOption,
-      name: smartName,
-      proxies,
-    });
+    const smartName = `${name}-智能选择`;
+    return [
+      {
+        ...selectBaseOption,
+        name,
+        icon,
+        proxies: [smartName, ...proxies],
+        hidden: hideManualSelectGroupEnabled,
+      },
+      {
+        ...smartBaseOption,
+        name: smartName,
+        proxies,
+      },
+    ];
   }
-
-  if (generateAutoSelectEnabled) {
-    nestedProxies.push(urlTestName);
-    nestedGroups.push({
-      ...urlTestBaseOption,
-      name: urlTestName,
-      proxies,
-    });
-  }
-
   return [
     {
       ...selectBaseOption,
       name,
       icon,
-      proxies: [...nestedProxies, ...proxies],
+      proxies,
       hidden: hideManualSelectGroupEnabled,
     },
-    ...nestedGroups,
   ];
 }
 
@@ -1134,7 +1106,6 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
       : null;
 
   if (minimalModeEnabled) {
-    const autoSelectGroupEnabled = ruleOptionsEnable.自动选择;
     const smartSelectGroupEnabled = ruleOptionsEnable.智能选择;
 
     const smartSelectGroup = {
@@ -1147,19 +1118,8 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
     const defaultGroup = {
       ...selectBaseOption,
       name: '默认代理',
-      proxies: [
-        ...allProxyNames,
-        ...(smartSelectGroupEnabled ? ['智能选择'] : []),
-        ...(autoSelectGroupEnabled ? ['自动选择'] : []),
-      ],
+      proxies: [...allProxyNames, ...(smartSelectGroupEnabled ? ['智能选择'] : [])],
       icon: `${iconBaseUrl}Proxy.svg`,
-    };
-
-    const autoSelectGroup = {
-      ...urlTestBaseOption,
-      name: '自动选择',
-      proxies: allProxyNames,
-      hidden: true,
     };
 
     const directGroup = {
@@ -1178,7 +1138,6 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
         ...customNodeGroupNames,
         ...(chainGroup ? [chainGroup.name] : []),
         ...(smartSelectGroupEnabled ? [smartSelectGroup.name] : []),
-        ...(autoSelectGroupEnabled ? [autoSelectGroup.name] : []),
         '直连',
       ],
       icon: `${iconBaseUrl}Global.svg`,
@@ -1186,11 +1145,7 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
 
     return {
       globalGroup,
-      functionalGroups: [
-        defaultGroup,
-        ...(smartSelectGroupEnabled ? [smartSelectGroup] : []),
-        ...(autoSelectGroupEnabled ? [autoSelectGroup] : []),
-      ],
+      functionalGroups: [defaultGroup, ...(smartSelectGroupEnabled ? [smartSelectGroup] : [])],
       functionalRules: [],
       functionalIpRules: [],
       priorityRules: [],
