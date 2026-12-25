@@ -4,7 +4,9 @@
 
 > [!IMPORTANT]
 >
-> ⚠️ 使用脚本或配置时，请关闭代理软件的 DNS 覆写功能，以确保功能正常
+> - ⚠️ 使用脚本或配置时，请关闭代理软件的 DNS 覆写功能，以确保功能正常
+> - 脚本仅用于覆写机场提供的配置文件，请勿用于覆写自行编写的配置
+> - 在 Windows 上如需解决 DNS 泄露，需关闭系统“智能多宿主名称解析”，或在代理软件中开启 [严格路由](https://wiki.metacubex.one/config/inbound/tun/#strict-route)
 
 ## 特色功能
 
@@ -19,58 +21,22 @@
 - 🪜 **高级代理功能**：支持自定义节点、链式代理、IPv4 / IPv6 优先及国外 QUIC 屏蔽
 - 📱 **适配 [Bettbox](https://github.com/appshubcc/Bettbox) 图形化配置**：可直接在图形界面中开关策略组和功能选项，无需手动修改代码
 
-## 版本选择
+---
+
+## 使用方法
 
 提供**全量版**和**精简版**，两者功能基本一致，仅策略组数量不同（全量版多几个分流组，且多一个韩国的地区组）：
 
 - **全量版**：包含完整的分流策略组，适合需要精细分流的用户
 - **精简版**：仅保留常用分流策略组，配置更加简洁
 
----
+### 覆写脚本
 
-## 内核适配
+按内核与版本选择复制对应的脚本链接导入到客户端即可，导入步骤见下方「脚本导入教程」
 
-| 内核    | 适用客户端                 | 对应文件                                                                                     |
-| ------- | -------------------------- | -------------------------------------------------------------------------------------------- |
-| mihomo  | 绝大多数 mihomo 内核客户端 | `mihomoScript.js` / `mihomoScriptLite.js`、`mihomoConfig.yaml` / `mihomoConfigLite.yaml`     |
-| Concord | FlClash 新内核             | `concordScript.js` / `concordScriptLite.js`、`concordConfig.yaml` / `concordConfigLite.yaml` |
-
-FlClash 新版已切换为 Concord 内核，Concord 不读取的参数已从 concord 版本中移除。导入步骤、可配置项以及与 mihomo 的行为差异，见 **[FlClash（Concord 内核）使用说明](/Docs/FlClashConcord.md)**。
-
----
-
-## 覆写脚本
-
-> [!IMPORTANT]
->
-> - 脚本仅用于覆写机场提供的配置文件，请勿用于覆写自行编写的配置
-> - 脚本已处理部分机场私有 DNS 和节点域名 hosts 映射导致的解析问题，请关闭代理软件的 DNS 覆写功能
-> - 在 Windows 上如需解决 DNS 泄露，需关闭系统“智能多宿主名称解析”，或在代理软件中开启 [严格路由](https://wiki.metacubex.one/config/inbound/tun/#strict-route)
-
-### DNS 处理（核心特色功能）
-
-越来越多的机场开始使用私有 DNS 解析节点域名，普通公共 DNS 无法正确解析，更有甚者通过 hosts 映射节点域名，再通过本地监听回环到 DNS 解析，普通覆写手段根本无法处理，本项目脚本针对以上情况做了完善的处理，避免覆写后节点无法解析或被解析到垃圾线路（也就是常说的内鬼组），如果遇到解析问题请反馈。完整流程（私有 DNS 提取、hosts 改写判定、策略补齐与压缩）见 **[DNS 与 hosts 处理流程](/Docs/DNSProcessingFlow.md)**
-
-### 可配置功能
-
-使用 **[Bettbox](https://github.com/appshubcc/Bettbox)** 时，可以直接通过图形界面管理这些选项
-
-| 分类     | 功能                                                                                                                                                                    |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 策略组   | 内置多个分流策略组，每个都可单独开关，根据节点自动生成地区策略组（地区组同样可单独开关，关闭后其节点归入其他节点），可选择地区智能选择（Concord 版）/地区自动选择（mihomo 版）、手动选择及高 / 低倍率组、家宽组 |
-| 节点处理 | 过滤高倍率、低倍率及非地区节点，可统一设置 IPv4 / IPv6 优先                                                                                                             |
-| 分流     | 可将全部节点加入分流策略组，也可启用极简国内外分流模式                                                                                                                  |
-| 网络     | 可选屏蔽代理 QUIC 流量                                                                                                                                                  |
-| 高级     | 支持自定义节点与链式代理                                                                                                                                                |
-| 兼容     | 自动处理节点 hosts 映射及机场私有 DNS                                                                                                                                   |
-
-### 使用方法（脚本）
-
-选择对应版本，将链接或完整代码按如图所示步骤导入支持脚本覆写的客户端即可
+#### mihomo 脚本
 
 - **全量版**
-
-[mihomoScript.js](/Script/mihomoScript.js)，复制下面这个链接使用👇👇👇
 
 ```text
 https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/mihomoScript.js
@@ -78,19 +44,52 @@ https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/mihomoScript.js
 
 - **精简版**
 
-[mihomoScriptLite.js](/Script/mihomoScriptLite.js)，复制下面这个链接使用👇👇👇
-
 ```text
 https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/mihomoScriptLite.js
 ```
+
+#### FlClash (concord) 脚本
+
+FlClash 新版已切换为 Concord 内核，与 mihomo 版的差异见 **[FlClash（Concord 内核）兼容性说明](/Docs/FlClashConcord.md)**
+
+- **全量版**
+
+```text
+https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/concordScript.js
+```
+
+- **精简版**
+
+```text
+https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/concordScriptLite.js
+```
+
+#### 脚本导入教程
+
+以 Bettbox 为例，选择对应版本，将链接或完整代码按如图所示步骤导入支持脚本覆写的客户端即可
 
 |                                                                                   |
 | --------------------------------------------------------------------------------- |
 | ![img](https://raw.githubusercontent.com/AIsouler/MyClash/main/Image/import.webp) |
 
----
+#### DNS 处理（脚本核心特色功能）
 
-## 配置文件
+越来越多的机场开始使用私有 DNS 解析节点域名，普通公共 DNS 无法正确解析，更有甚者通过 hosts 映射节点域名，再通过本地监听回环到 DNS 解析，普通覆写手段根本无法处理，本项目脚本针对以上情况做了完善的处理，避免覆写后节点无法解析或被解析到垃圾线路（也就是常说的内鬼组），如果遇到解析问题请反馈。完整流程（私有 DNS 提取、hosts 改写判定、策略补齐与压缩）见 **[DNS 与 hosts 处理流程](/Docs/DNSProcessingFlow.md)**
+
+#### 脚本可配置功能
+
+使用 **[Bettbox](https://github.com/appshubcc/Bettbox)** 时，可以直接通过图形界面管理这些选项
+
+| 分类     | 功能                                                                                                                                                                                                            |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 策略组   | 内置多个分流策略组，每个都可单独开关，根据节点自动生成地区策略组（地区组同样可单独开关，关闭后其节点归入其他节点），可选择地区智能选择（Concord 版）/地区自动选择（mihomo 版）、手动选择及高 / 低倍率组、家宽组 |
+| 节点处理 | 过滤高倍率、低倍率及非地区节点，可统一设置 IPv4 / IPv6 优先                                                                                                                                                     |
+| 分流     | 可将全部节点加入分流策略组，也可启用极简国内外分流模式                                                                                                                                                          |
+| 网络     | 可选屏蔽代理 QUIC 流量                                                                                                                                                                                          |
+| 高级     | 支持自定义节点与链式代理                                                                                                                                                                                        |
+| 兼容     | 自动处理节点 hosts 映射及机场私有 DNS                                                                                                                                                                           |
+
+### 配置文件
 
 配置文件与覆写脚本的整体效果基本一致，但由于 YAML 是静态配置，无法像脚本那样灵活处理
 
@@ -100,13 +99,11 @@ https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/mihomoScriptLite.
 - 无法根据节点动态生成地区策略组，未匹配到节点的地区会回退到 `REJECT`
 - 使用私有 DNS 或 hosts 节点域名映射的机场，需要手动写入配置
 
-### 使用方法（配置）
+导入后需在 `proxy-providers` 中把 `provider1` 的 `url` 换成你的订阅链接（订阅需要解密时再填 `age-secret-key`）
 
-选择对应版本，将链接或完整代码导入 mihomo 客户端即可
+#### mihomo 配置
 
 - **全量版**
-
-[mihomoConfig.yaml](/Config/mihomoConfig.yaml)，复制下面这个链接使用👇👇👇
 
 ```text
 https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/mihomoConfig.yaml
@@ -114,10 +111,22 @@ https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/mihomoConfig.yaml
 
 - **精简版**
 
-[mihomoConfigLite.yaml](/Config/mihomoConfigLite.yaml)，复制下面这个链接使用👇👇👇
-
 ```text
 https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/mihomoConfigLite.yaml
+```
+
+#### FlClash (concord) 配置
+
+- **全量版**
+
+```text
+https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/concordConfig.yaml
+```
+
+- **精简版**
+
+```text
+https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/concordConfigLite.yaml
 ```
 
 ---
