@@ -242,7 +242,7 @@ group_common_smart:
     hidden: true,
   }
 
-# 通用代理节点组
+# 通用策略组成员列表
 proxies_default:
   &proxies_default {
     proxies:
@@ -284,7 +284,7 @@ proxies_direct:
 
 proxies_reject: &proxies_reject { proxies: ['REJECT', 'REJECT-DROP', 'PASS'] }
 
-# 地区过滤器正则表达式定义
+# 节点过滤器正则表达式定义
 HK_filter: &HK_filter { filter: '(?i)(🇭🇰|香港|(?<![A-Za-z])HKG?(?![A-Za-z])|hong\s*kong)' }
 JP_filter: &JP_filter { filter: '(?i)(🇯🇵|日本|东京|大阪|京都|(?<![A-Za-z])JPN?(?![A-Za-z])|japan)' }
 US_filter:
@@ -307,7 +307,7 @@ exclude_filter:
     exclude-filter: '(?i)(🇭🇰|香港|(?<![A-Za-z])HKG?(?![A-Za-z])|hong\s*kong|🇯🇵|日本|东京|大阪|京都|(?<![A-Za-z])JPN?(?![A-Za-z])|japan|🇺🇸|美国|纽约|洛杉矶|旧金山|芝加哥|休斯顿|迈阿密|西雅图|波士顿|华盛顿|拉斯维加斯|圣何塞|(?<![A-Za-z])USA?(?![A-Za-z])|america|united\s*states|🇸🇬|新加坡|狮城|(?<![A-Za-z])SGP?(?![A-Za-z])|singapore|🇹🇼|台湾|台北|高雄|(?<![A-Za-z])TWN?(?![A-Za-z])|taiwan)',
   }
 
-# 定义分流策略组
+# 定义策略组（基础 / 分流 / 节点）
 proxy-groups:
   - name: '默认代理'
     <<: *group_common_select
@@ -366,7 +366,7 @@ proxy-groups:
     proxies: ['🇨🇳 直连 | 双栈', '🇨🇳 直连 | IPv4优先', '🇨🇳 直连 | IPv6优先', '🇨🇳 直连 | 仅IPv4', '🇨🇳 直连 | 仅IPv6']
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/China.svg'
 
-  # 定义地区策略组
+  # 定义节点策略组（地区 / 倍率 / 家宽 / 其他）
   - name: '香港'
     <<: [*group_common_select, *HK_filter]
     include-all: true

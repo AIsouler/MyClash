@@ -18,7 +18,7 @@ const ruleOptionsEnable = {
   智能选择: true, // 是否启用智能选择策略组
 
   // 以下为分流策略配置
-  FCM: true, // GoogleFCM服务
+  FCM: true, // Google FCM 服务
   YouTube: true, // YouTube视频平台
   Google: true, // Google服务
   AI: true, // 国外AI服务
@@ -52,14 +52,14 @@ const ruleOptionsEnable = {
 
   // 以下为非分流策略配置
   极简国内外分流模式: false, // 是否启用极简国内外分流模式
-  生成地区智能选择组: true, // 是否生成地区智能选择策略组
-  隐藏地区手动选择组: false, // 是否隐藏地区手动选择策略组
-  生成高低倍率组: true, // 是否生成低倍率/高倍率策略组
-  生成家宽节点组: true, // 是否生成家宽（住宅/原生 IP）节点策略组
-  分流组添加所有节点: false, // 是否为分流策略组添加所有节点
+  生成地区智能选择组: true, // 是否为各节点组生成“名称-智能选择”组
+  隐藏地区手动选择组: false, // 是否隐藏各节点组的手动选择组及“直连”组
+  生成高低倍率组: true, // 是否生成低倍率/高倍率节点组
+  生成家宽节点组: true, // 是否生成家宽（住宅/原生 IP）节点组
+  分流组添加所有节点: false, // 是否为各分流组添加全部节点（拒绝类分流组除外）
   过滤低倍率节点: false, // 是否过滤低倍率节点
   过滤高倍率节点: false, // 是否过滤高倍率节点
-  过滤非地区节点: true, // 是否过滤非地区节点
+  过滤非地区节点: true, // 是否过滤非地区的信息节点（命中排除正则的节点）
   屏蔽代理QUIC流量: false, // 是否屏蔽非国内目标的 QUIC 流量
   代理IPV4优先: false, // 是否将订阅节点统一为 IPv4 优先（与“代理IPV6优先”同时开启时不生效）
   代理IPV6优先: false, // 是否将订阅节点统一为 IPv6 优先（与“代理IPV4优先”同时开启时不生效）
@@ -82,8 +82,8 @@ const prefixRules = [
   'RULE-SET,microsoft_cn,直连',
 ];
 
-// 此处添加自定义节点，填入下方[]内（可选，留空则不生成“自建节点”策略组）
-// 自定义节点不参与节点过滤与 hosts 改写；与订阅节点（标准化后）重名时自动添加“自建-”前缀
+// 此处添加自定义节点，填入下方[]内（可选，留空则不生成自定义节点组；启用“链式代理”时必填）
+// 自定义节点不参与节点过滤、hosts 改写及 DNS 域名处理；与已有节点（标准化后）重名时自动添加“自建-”前缀
 // 示例：
 // const customProxyConfigs = [
 //   {
@@ -108,7 +108,7 @@ const customProxyConfigs = [];
 // 链式代理启用时，自定义节点的 dialer-proxy 引用目标
 const dialerProxyName = '链式中转';
 
-// 定义全局排除节点的正则表达式，用于排除非地区节点
+// 定义全局排除节点的正则表达式，用于过滤非地区的信息节点
 const excludeFilter =
   /群|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|地址|频道|电报|无法|说明|提示|访问|支持|教程|关注|更新|作者|加入|超时|收藏|优惠|福利|邀请|好友|失联|选择|剩余|公益|发布|DIZTNA|通路|登录|禁止|定时|渠道|牢记|永久|余额|阁下|本站|刷新|导航|建议|重置|以下|过滤|⚠️|@|t\.me\/\+|\bexpire\b|\bhttps?:\/\/|\.com|\btraffic\b/iu;
 
@@ -358,7 +358,7 @@ const baseGroups = [
   },
 ];
 
-// 定义分流策略组配置
+// 定义策略组配置（基础策略组 + 分流策略组）
 const serviceConfigs = [
   ...baseGroups,
   {
@@ -749,7 +749,7 @@ const serviceConfigs = [
 /**
  * 零宽/不可见字符：部分机场会在节点名中逐字符插入这类字符（如 H\u200BK），会打断地区、倍率等正则匹配。
  *
- * 刻意排除三类「有语义」的字符，避免误伤：
+ * 刻意排除两类「有语义」的字符，避免误伤：
  * - U+200C / U+200D（ZWNJ / ZWJ）：参与连字与 emoji 组合，删掉会改变字形；
  * - U+FE00–U+FE0F 及 U+E0100–U+E01EF（变体选择符）：控制 emoji 呈现方式。
  * 其余零宽/不可见字符不含任何语义，只用于干扰匹配，可安全忽略。
@@ -853,7 +853,7 @@ function getIpVersionPreference() {
 }
 
 /**
- * 过滤并标准化节点：剔除内置/信息节点、按配置过滤、去重、修复 dialer-proxy 引用，空列表时抛错
+ * 过滤并标准化节点：剔除 direct/reject/rematch/dns 类型节点，按配置过滤低/高倍率节点与非地区信息节点，去重、修复 dialer-proxy 引用，空列表时抛错
  *
  * @param {object} config 机场订阅原始配置（读取 proxies 列表）
  */
@@ -921,10 +921,10 @@ function filterAndNormalizeProxies(config) {
   return filteredProxies;
 }
 
-// ---构建地区组和倍率组---
+// ---构建节点组（地区/倍率/家宽/其他）---
 
 /**
- * 构建节点策略组（地区/倍率/家宽/其他），可附带智能选择（Smart）组
+ * 构建节点组（地区/倍率/家宽/其他），可附带“名称-智能选择”组
  *
  * @param {string} name 策略组名称
  * @param {string} icon 策略组图标 URL
@@ -963,7 +963,7 @@ function createNodeGroup(name, icon, proxies) {
 }
 
 /**
- * 将节点按地区/倍率/家宽归类，构建地区、倍率、家宽策略组与“其他节点”组
+ * 将节点按地区/倍率/家宽归类，构建对应节点组与“其他节点”组
  *
  * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表
  * @param {object[]} customProxies 标准化后的自定义节点列表
@@ -1015,8 +1015,8 @@ function buildNodeGroups(filteredProxies, customProxies) {
 // ---构建自定义节点组---
 
 /**
- * 处理自定义节点：标准化名称、与订阅节点重名时添加“自建-”前缀、内部去重，
- * 并构建“自建节点”策略组。
+ * 处理自定义节点：标准化名称、与已有节点重名时添加“自建-”前缀、内部去重，
+ * 并构建自定义节点组（启用“链式代理”时名为“链式落地”，否则为“自建节点”）。
  * 自定义节点不参与订阅节点过滤，也不参与 hosts 改写及 DNS 域名处理。
  *
  * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表（用于重名判断）
@@ -1070,7 +1070,7 @@ function buildCustomGroup(filteredProxies, customProxyList = customProxyConfigs)
 // ---构建基础策略组和分流策略组---
 
 /**
- * 构建基础/分流策略组/部分节点组、GLOBAL 组与规则集，并汇总分流规则
+ * 构建基础/分流策略组与默认代理、漏网之鱼、直连、GLOBAL 等策略组（链式代理时含“链式中转”），并汇总分流规则与规则集
  *
  * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表
  * @param {object[]} generatedNodeGroups 已生成的地区/倍率/家宽等节点策略组列表
@@ -1825,7 +1825,7 @@ function applyHostsToProxies(proxies, hosts) {
 
 /**
  * 剥离 DNS 地址的 # 策略组后缀；
- * 参数包含 direct 或 直连 时，强制改为 #DIRECT；
+ * 后缀包含 direct 或 直连 时，强制改为 #DIRECT；
  * 前缀为空（如仅写了 #DIRECT）时返回空串，避免无效条目被当成私有 DNS 保留
  *
  * @param {string} dns 带 #策略组 后缀的 DNS 地址
@@ -1912,7 +1912,7 @@ function isIpAddress(server) {
 }
 
 /**
- * 简化节点域名策略：将相同 DNS 的节点域名按后缀归类，至少三段的域名可合并为 . 后缀形式
+ * 简化节点域名策略：将域名至少三段、同后缀（末两段）且 DNS 相同的多个节点域名合并为一条 . 后缀规则
  *
  * @param {Object<string, string|string[]>} policy 域名到 DNS（单个或列表）的策略映射
  */
@@ -2003,7 +2003,7 @@ function canonicalIp(ip) {
 }
 
 /**
- * 统一列表字段写法：数组原样、单值包成数组、空值忽略，并剔除空白项
+ * 统一列表字段写法：数组与单值统一为列表，剔除空白项，空值返回空列表
  *
  * @param {string|string[]|null|undefined} raw 原始字段值（数组、单值或空值）
  */
@@ -2098,9 +2098,9 @@ function isLoopbackHost(host) {
 
 /**
  * 判断已解析的 DNS 目标是否指向本地 listen 监听：
- * 1. listen 必须写成 host:port，未写端口时一律不判定为本地监听；
+ * 1. listen 必须写出端口，未写端口时一律不判定为本地监听（host 可为空）；
  * 2. DNS 端口需与 listen 端口一致（DNS 未写端口时按 53）；
- * 3. host 与 listen 的 host 相同；或 DNS 为回环地址且 listen 为通配（0.0.0.0 / ::）或回环地址。
+ * 3. host 与 listen 的 host 相同；或 DNS 为回环地址且 listen 为通配（空 host / 0.0.0.0 / ::）或回环地址。
  *
  * @param {{ host: string, port: string }} target parseDnsAddress 解析出的 DNS 目标
  * @param {{ host: string, port: string }} listen parseListenValue 解析出的本地监听地址
@@ -2158,7 +2158,7 @@ function isCommonDns(dns, listen) {
  * hosts 改写条件（满足任意一个即可）：
  * 1. proxy-server-nameserver 不存在或为空
  * 2. proxy-server-nameserver 有且仅有一个 DNS，且该 DNS 指向本地监听（listen 需写出端口且端口一致；
- *    host 相同，或 DNS 为回环地址且 listen 为通配 0.0.0.0 / :: 或回环地址）
+ *    host 相同，或 DNS 为回环地址且 listen 为通配（空 host / 0.0.0.0 / ::）或回环地址）
  * 3. 节点域名的 policy 条目有且仅有一条 DNS，且该 DNS 指向本地监听
  *
  * @param {object} config 机场订阅原始配置（读取 dns 与 hosts）
