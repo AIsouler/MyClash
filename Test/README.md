@@ -49,7 +49,7 @@ pnpm install
 - `stripDnsSuffix`：`#` 策略组后缀处理（后缀含 direct/直连 时规范化为 `#DIRECT`，否则剥离；前缀为空时返回空串）
 - `isIpAddress`：IP 地址严格校验（IPv4 每段 0-255 且不允许前导零；IPv6 支持压缩写法、方括号、zone id 与内嵌 IPv4；拒绝 `host:port`、域名等非 IP 字符串）
 - `isLoopbackHost`：回环地址识别（对齐 mihomo 的 `netip.ParseAddr + Unmap().IsLoopback()`：`127.0.0.0/8`、`::1`、IPv4 映射回环 `::ffff:127.0.0.0/104`（含压缩 / 展开 / 混合写法与 IPv6 zone），以及 `localhost`；不识别 `localhost.`、`*.localhost` 与非法 IPv4 格式）
-- `isCommonDns`：需过滤的 DNS 判定（`system`、常见公共 DNS、任意本地回环地址（端口 / `listen` 不匹配也过滤）、与 `listen` host/端口一致的本地监听地址；空值与私有 DNS 不过滤）
+- `shouldFilterDns`：需过滤的 DNS 判定（`system`、常见公共 DNS、任意本地回环地址（端口 / `listen` 不匹配也过滤）、与 `listen` host/端口一致的本地监听地址；空值与私有 DNS 不过滤）
 - `simplifyDomainPolicy`：相同 DNS 的节点域名按后缀压缩为 `.` 规则（只覆盖子域，不吞掉后缀本身），不同 DNS 或不足三段时保留精确规则
 - `getMatchedNodeGroups`：香港 / 日本 / 美国 / 新加坡 / 台湾以及低/高倍率匹配；家宽关键词匹配；名称夹零宽/不可见字符时倍率匹配仍生效
 - `toMatchableName`：取节点名「可用于匹配」的形式——剥离零宽/不可见字符（含双向控制符、隐形运算符、隔离符、谚文填充符、BOM），保留 ZWJ/ZWNJ 与变体选择符；仅供正则匹配使用，不改动原节点名
@@ -70,7 +70,7 @@ pnpm install
     - 其余情况不改写；私有 DNS 始终取自 `nameserver` ∪ `proxy-server-nameserver`（指向本地监听的地址会被剔除）
   - 补齐策略：逐域补齐——仅对**未被已有策略覆盖**的节点域名写入私有 DNS（精确、`+.`、`.`、`*` 形式的策略都算已覆盖）；补齐后若策略条目数正好等于节点域名数（键全是节点域名），再按后缀压缩（同后缀 ≥2 条且 DNS 相同 → `.` 规则），否则原样输出
   - 节点域名 policy/fake-ip-filter 一律按改写后的 server 匹配：改写为 IP 的域名不保留；policy 条目中只要含有指向本地监听的 DNS，整条丢弃（其域名随后按补齐规则处理）
-  - `dns_test.yaml` 七组场景（`dnsHostsTestSubscriptions`）：无本地回环仅私有 DNS、本地回环/hosts 改写、policy 本地回环与私有策略混合、psn 与 policy 双本地回环、hosts 映射后使用合并后的私有 DNS、仅 hosts 映射（含映射到 IP）
+  - `dns_test.yaml` 七组场景（`dnsHostsTestSubscriptions`）：case1 无本地回环仅私有 DNS；case2 本地回环 + hosts 映射（含映射到 IP）；case3 本地回环 + hosts 映射 + 私有 DNS；case4 policy 本地回环 + 私有策略；case5 psn 与 policy 双本地回环 + 私有 DNS；case6 节点域名策略部分本地回环 + 私有 DNS；case7 仅 hosts 映射
   - 分流组 DNS 策略：已启用分流组的域名规则集按 `rule-set:<规则集名>` 写入 `nameserver-policy`，值为 `foreignDns` 将代理后缀替换为对应分流组名（如 `'rule-set:google'` 对应 `['1.1.1.1#Google', 'https://dns.google/dns-query#Google']`），位置在 `rule-set:cn` 之前；遵循分流组开关，关闭该组或开启极简国内外分流模式时不写入，IP 规则集、包含直连节点的分流组与拒绝类分流组（AdBlock）不写入
 - 配置选项开关（过滤高倍率 / 隐藏手动组 / 低倍率节点 / 高倍率节点 / 家宽节点 / 分流组添加所有节点 / QUIC 屏蔽 / 关闭分流组；自动选择组开关仅 mihomo 版；地区开关缺省视为关闭；低倍率节点与高倍率节点开关相互独立）
 - 地区智能选择组（Concord 版）：默认嵌套进地区手动选择组并作为首位，校验 `smart` 参数与 Smart 图标；`生成地区智能选择组=false` 不生成，隐藏地区组时一并 `hidden`；Concord 版不再生成任何自动选择策略组
@@ -80,6 +80,9 @@ pnpm install
 - 自定义节点：未配置时不生成自定义节点组；配置后生成自定义节点组（链式代理启用时名“链式落地”，否则“自建节点”）、重名加“自建-”前缀、不参与 hosts 改写与 DNS 域名处理、默认代理/GLOBAL/手动选择包含自定义节点
 - 链式代理：启用后自定义节点强制 `dialer-proxy` 指向“链式中转”组（覆盖已有值），该组仅含订阅节点且仅嵌套进 GLOBAL；未启用时自定义节点组名为“自建节点”、不生成“链式中转”组
 - 异常场景（空节点、仅 direct/reject/rematch/dns 类型、全部可过滤节点 → 抛错；Concord 版含仅 tailscale 类型）
+- 输出结构不变量：
+  - 静态配置契约：`serviceConfigs` / 节点组名称唯一且均有对应的布尔开关；`baseGroups` 均包含在 `serviceConfigs` 中；mihomo 版 `Compatible_With_Bettbox.policyGroupOptions` 与 `serviceConfigs` 名称及顺序一致
+  - 输出引用完整性（默认 / 极简国内外分流 / 分流组添加所有节点+隐藏手动选择组 / 链式代理四种场景）：策略组成员可解析为节点、策略组或内置目标，`default-selected` 属于自身成员；规则目标与 `RULE-SET` 引用的规则集存在；DNS `fake-ip-filter` / `nameserver-policy` 的 `rule-set:` 与 `#策略组` 引用有效；rule-provider 的 `url` / `path` / `behavior` 合规，mihomo 版 `path-in-bundle` 与 behavior 前缀一致，concord 版不带 `path-in-bundle`
 
 ## 文件结构
 
@@ -90,10 +93,10 @@ Test/
 ├── README.md
 ├── dns_test.yaml           # DNS 与 hosts 覆写测试场景（七组）
 ├── lib/
-│   ├── loader.js           # vm 沙箱加载脚本并暴露 main / 内部函数 / ruleOptionsEnable
+│   ├── loader.js           # vm 沙箱加载脚本并暴露 main / 内部函数 / ruleOptionsEnable 及配置契约字段（serviceConfigs、baseGroups、nodeGroupDefinitions 等）
 │   ├── harness.js          # 轻量断言与 ✓/✗ 输出、汇总
 │   ├── options.js          # ruleOptionsEnable 临时覆写与恢复（单元/集成共用）
-│   ├── fixtures.js         # 模拟订阅配置（典型/精简/空/仅type过滤/全部可过滤/hosts映射/通配映射/链式映射/零宽字符）
+│   ├── fixtures.js         # 模拟订阅配置（典型/精简/空/全部可过滤/hosts 映射/本地监听 policy/无后端映射/零宽字符/家宽/七组 DNS hosts 场景）
 │   ├── scripts.js          # 待测试脚本列表（单一来源，供 run-tests / quickjs-check 共用；suites 声明 node / quickjs 范围）
 │   └── quickjs-check.js    # QuickJS 兼容性验证逻辑（语法解析/顶层执行/main 调用）
 └── suites/

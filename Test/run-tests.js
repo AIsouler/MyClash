@@ -38,6 +38,9 @@ function printDemo(api, label, meta) {
   }
 }
 
+/**
+ * 测试入口：依次运行 Node 单元/集成测试与 QuickJS 引擎验证，并汇总结果设置退出码
+ */
 async function main() {
   console.log('MyClash 覆写脚本测试');
   console.log('='.repeat(64));

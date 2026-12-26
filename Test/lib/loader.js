@@ -19,7 +19,7 @@ const EXPORT_SUFFIX = `
   stripDnsSuffix,
   isIpAddress,
   isLoopbackHost,
-  isCommonDns,
+  shouldFilterDns,
   simplifyDomainPolicy,
   getMatchedNodeGroups,
   toMatchableName,
@@ -27,6 +27,9 @@ const EXPORT_SUFFIX = `
   fixDialerProxy,
   buildCustomGroup,
   ruleOptionsEnable,
+  serviceConfigs,
+  baseGroups,
+  nodeGroupDefinitions,
   // concord 版已移除 Bettbox 适配；缺失时导出 null，避免整份脚本加载失败
   Compatible_With_Bettbox: typeof Compatible_With_Bettbox === 'undefined' ? null : Compatible_With_Bettbox
 };`;

@@ -6,7 +6,7 @@ const { withOptions } = require('../lib/options');
  * 纯函数单元测试，四个脚本共用。
  * 覆盖：matchDomainPattern / getMatchedNodeGroups / toMatchableName / normalizeProxyName /
  *      buildCustomGroup / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / isIpAddress /
- *      isLoopbackHost / isCommonDns / simplifyDomainPolicy
+ *      isLoopbackHost / shouldFilterDns / simplifyDomainPolicy
  *
  * @param {object} h 测试执行器（Harness 实例）
  * @param {object} api 已加载脚本导出的符号集合
@@ -297,7 +297,7 @@ function runUnitTests(h, api) {
     }
   });
 
-  h.section('单元测试 · isCommonDns（公共 DNS / 本地 DNS 过滤）');
+  h.section('单元测试 · shouldFilterDns（公共 DNS / 本地 DNS 过滤）');
   const noListen = { host: '', port: '' };
   const nonLoopbackListen = { host: '10.0.0.1', port: '7874' };
   h.test('system、常见公共 DNS、本地回环与本地监听判定为需过滤', () => {
@@ -315,9 +315,9 @@ function runUnitTests(h, api) {
       'udp://[::ffff:127.0.0.1]:5353',
       'udp://[::ffff:7f00:1]:5353',
     ]) {
-      h.assert(api.isCommonDns(value, noListen), `${JSON.stringify(value)} 应判定为需过滤`);
+      h.assert(api.shouldFilterDns(value, noListen), `${JSON.stringify(value)} 应判定为需过滤`);
     }
-    h.assert(api.isCommonDns('udp://10.0.0.1:7874', nonLoopbackListen), '与 listen host/port 一致的 DNS 应过滤');
+    h.assert(api.shouldFilterDns('udp://10.0.0.1:7874', nonLoopbackListen), '与 listen host/port 一致的 DNS 应过滤');
   });
   h.test('空值、私有 DNS 与非匹配的本地监听地址不做过滤', () => {
     for (const value of [
@@ -327,7 +327,7 @@ function runUnitTests(h, api) {
       'https://private.example.org/dns-query?tag=doh.pub',
       'udp://10.0.0.1:5353',
     ]) {
-      h.assert(!api.isCommonDns(value, nonLoopbackListen), `${JSON.stringify(value)} 不应判定为需过滤`);
+      h.assert(!api.shouldFilterDns(value, nonLoopbackListen), `${JSON.stringify(value)} 不应判定为需过滤`);
     }
   });
 

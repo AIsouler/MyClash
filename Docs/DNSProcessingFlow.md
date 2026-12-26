@@ -63,7 +63,7 @@ flowchart TD
     T --> U["输出 dns / hosts / proxies<br/>policy 为空就不输出字段"]
 ```
 
-看图时容易弄混的三点：
+看图时容易弄混的四点：
 
 1. 改写判定（①②③）看的是「改写前」的节点域名；后面 policy、fake-ip-filter 的匹配看的是「改写后」的节点域名。
 2. policy 条目里只要有一条 DNS 指向本地监听，整条丢弃——新配置里没有那个监听了。

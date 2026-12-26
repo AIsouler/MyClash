@@ -870,7 +870,7 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 - ⚠️ **策略组图标只认 `serviceConfigs` 里的 `icon` 字段**：只有在 `serviceConfigs`（含展开进来的 `nodeServiceConfigs` 节点策略组条目）里定义了 `icon`，Bettbox 的图形化界面才会显示该策略组的图标。`createNodeGroup` 用 `nodeGroupDefinitions` 的 `icon` 生成的组对象、以及 `nodeGroupDefinitions` 自身的 `icon`，都不负责 GUI 显示。因此 `nodeServiceConfigs` 里的 `icon` 字段即使没有 JS 代码读取，也**不是死代码，禁止删除**。
 - **页面层级由 `Compatible_With_Bettbox.policyGroupOptions` 决定**：该数组来自 `serviceConfigs.map((svc) => svc.name)`；`nodeServiceConfigs` 除地区组外还登记了低倍率 / 高倍率 / 家宽节点策略组（开关名直接用节点组名称：`低倍率节点` / `高倍率节点` / `家宽节点`），使这些开关与地区组一起显示在 Bettbox 的策略组页面，并紧随地区开关之后。只有列在其中的策略组会显示在**二级页面**；没有列进去的策略组一律显示在**三级页面**。新增/删除策略组时要同步考虑它应该出现在哪一层。
 - 对照（本次确属死代码、已删除）：`nodeServiceConfigs` 的 `baseOption` 无任何读取点——节点策略组由 `buildNodeGroups → createNodeGroup` 独立构建并直接使用 `selectBaseOption`，且这些条目会被 `serviceConfigs.filter((svc) => !svc.isNodeGroup)` 排除，到不了消费 `svc.baseOption` 的分流组循环。
-- **concord 版例外（2026-12-14，用户要求）**：`concordScript.js` / `concordScriptLite.js` 已移除 Bettbox 适配——不再声明 `Compatible_With_Bettbox` / `policyGroupOptions` / `nodeServiceConfigs`，`serviceConfigs` 只保留基础组与分流组，`buildFunctionalGroups` 直接遍历 `serviceConfigs`；`ruleOptionsEnable` 及所有分支逻辑保持不变。本节第 1、2 条只约束 mihomo 版（`mihomoScriptLite.js` / `mihomoScript.js`），不要把上述字段加回 concord 版。
+- **concord 版例外（2026-12-14，用户要求）**：`concordScript.js` / `concordScriptLite.js` 已移除 Bettbox 适配——不再声明 `Compatible_With_Bettbox` / `policyGroupOptions` / `nodeServiceConfigs`，`serviceConfigs` 只保留基础组与分流组，`buildFunctionalGroups` 中 `serviceGroupConfigs = serviceConfigs.filter((svc) => !svc.isNodeGroup)` 的过滤结果与原 `serviceConfigs` 相同；`ruleOptionsEnable` 及所有分支逻辑保持不变。本节第 1、2 条只约束 mihomo 版（`mihomoScriptLite.js` / `mihomoScript.js`），不要把上述字段加回 concord 版。
 
 ---
 
@@ -902,15 +902,15 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 
 - 统一使用小驼峰命名法（lowerCamelCase）：变量、函数、参数、对象属性均以小写字母开头，缩写按普通单词处理（仅首字母大写，如 `commonDnsIps`、`privateDns`、`isIpv4`，不写 `DNS`、`IPv4`），不使用下划线、连续全大写或连字符。
 - 例外与 Bettbox 契约：`Compatible_With_Bettbox`（含 `Compatible_With_Bettbox.policyGroupOptions`）、`ruleOptionsEnable` 与 `serviceConfigs` 是 Bettbox 读取自定义配置的契约字段，名称及结构不能随意更改（禁止重命名、删除或改写结构；用户明确要求调整开关项时除外）；引号包裹的 mihomo 配置键名字符串（如 `'fake-ip-filter'`）不是 JS 标识符，不适用上述小驼峰命名约定。
-- 布尔量/判断函数用 `is` / `has` / `should` 前缀：`isIpAddress`、`isRegionProxy`、`isNodeGroupEnabled`、`shouldRewriteByProxyNameserver`、`shouldRewriteByHosts`。
-- 构建/解析/查找函数用动词前缀：`build...`、`create...`、`get...`、`parse...`、`normalize...`、`apply...`。
+- 布尔量/判断函数用 `is` / `has` / `should` 前缀：`isIpAddress`、`isRegionProxy`、`isNodeGroupEnabled`、`shouldRewriteByProxyNameserver`、`shouldRewriteByHosts`、`shouldFilterDns`。
+- 构建/解析/查找函数用动词前缀：`build...`、`create...`、`collect...`、`get...`、`parse...`、`normalize...`、`apply...`。
 - 避免生僻自造缩写；如 `Psn` 改为完整 `ProxyNameserver`；`svc` 仅可作循环变量简写。
 - 通用工具函数的参数不要绑定 DNS 等单一领域：`toNonEmptyList(raw)` 的过滤回调参数用 `value`，不要用 `dns`（该函数也处理 `fake-ip-filter` 域名规则）。
 - 公共 DNS 名单拆成 IP 与关键字两类，禁止运行时逐条调用 `isIpAddress` 分流：
   - `commonDnsIps`：`new Set([...].map(canonicalIp))`，IP 列表按服务商分组写来源注释；
   - `commonDnsKeywords`：域名关键字数组，保留对应服务商来源注释；匹配时忽略大小写。
 - 同一含义在四个脚本中保持同名；重命名导出给测试使用的符号时，必须同步更新 `Test/lib/loader.js` 与 `Test/suites/` 引用。
-- 改完统一跑 `npx prettier --check "Script/*.js" "Test/suites/*.js"` 与 `npm test`。
+- 改完统一跑 `pnpm format:check` 与 `pnpm test`。
 
 ---
 
@@ -920,10 +920,10 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 - **每个参数都要在注释中注明**：使用标准 `@param {类型} 参数名 说明`，参数顺序与签名一致；可选参数或带默认值的参数写成 `@param {类型} [参数名=默认值] 说明`。
   ```js
   /**
-   * 过滤并标准化节点
+   * 处理自定义节点：标准化名称、重名加“自建-”前缀并构建自定义节点组
    *
-   * @param {object} config 机场订阅原始配置
-   * @param {object[]} [customProxyList=customProxyConfigs] 自定义节点列表
+   * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表（用于重名判断）
+   * @param {object[]} [customProxyList=customProxyConfigs] 自定义节点配置列表，默认取脚本顶部的静态配置
    */
-  function filterAndNormalizeProxies(config, customProxyList = customProxyConfigs) {}
+  function buildCustomGroup(filteredProxies, customProxyList = customProxyConfigs) {}
   ```

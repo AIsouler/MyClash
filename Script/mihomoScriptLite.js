@@ -647,7 +647,7 @@ function filterAndNormalizeProxies(config) {
 // ---构建节点策略组（地区/倍率/家宽/其他）---
 
 /**
- * 构建节点策略组（地区/倍率/家宽/其他），可附带“名称-自动选择”组
+ * 构建单个节点策略组（地区/倍率/家宽/其他），可附带“名称-自动选择”组
  *
  * @param {string} name 策略组名称
  * @param {string} icon 策略组图标 URL
@@ -783,6 +783,63 @@ function buildCustomGroup(filteredProxies, customProxyList = customProxyConfigs)
 // ---构建基础策略组和分流策略组---
 
 /**
+ * 构建极简国内外分流模式下的基础策略组与 GLOBAL（默认代理、自动选择、直连）
+ *
+ * @param {string[]} allProxyNames 全部订阅节点与自定义节点名称列表
+ * @param {string[]} customNodeGroupNames 自定义节点策略组名称列表
+ * @param {object|null} chainGroup 链式中转策略组（未启用链式代理时为 null）
+ */
+function buildMinimalFunctionalGroups(allProxyNames, customNodeGroupNames, chainGroup) {
+  const autoSelectGroupEnabled = ruleOptionsEnable.自动选择;
+
+  const defaultGroup = {
+    ...selectBaseOption,
+    name: '默认代理',
+    proxies: [...allProxyNames, ...(autoSelectGroupEnabled ? ['自动选择'] : [])],
+    icon: `${iconBaseUrl}Proxy.svg`,
+  };
+
+  const autoSelectGroup = {
+    ...urlTestBaseOption,
+    name: '自动选择',
+    proxies: allProxyNames,
+    hidden: true,
+  };
+
+  const directGroup = {
+    ...selectBaseOption,
+    name: '直连',
+    proxies: directProxies.map((p) => p.name),
+    icon: `${iconBaseUrl}China.svg`,
+    hidden: true,
+  };
+
+  const globalGroup = {
+    ...selectBaseOption,
+    name: 'GLOBAL',
+    proxies: [
+      defaultGroup.name,
+      ...customNodeGroupNames,
+      ...(chainGroup ? [chainGroup.name] : []),
+      ...(autoSelectGroupEnabled ? [autoSelectGroup.name] : []),
+      directGroup.name,
+    ],
+    icon: `${iconBaseUrl}Global.svg`,
+  };
+
+  return {
+    globalGroup,
+    functionalGroups: [defaultGroup, ...(autoSelectGroupEnabled ? [autoSelectGroup] : [])],
+    functionalRules: [],
+    functionalIpRules: [],
+    priorityRules: [],
+    finalRuleProviders: { ...baseRuleProviders },
+    chainGroup,
+    directGroup,
+  };
+}
+
+/**
  * 构建基础/分流策略组与默认代理、漏网之鱼、直连、GLOBAL 等策略组（链式代理时含“链式中转”），并汇总分流规则与规则集
  *
  * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表
@@ -791,22 +848,11 @@ function buildCustomGroup(filteredProxies, customProxyList = customProxyConfigs)
  */
 function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo) {
   const minimalModeEnabled = ruleOptionsEnable.极简国内外分流模式;
-  const addAllNodesToServiceGroupsEnabled = ruleOptionsEnable.分流组添加所有节点;
   const chainEnabled = ruleOptionsEnable.链式代理;
-  const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;
 
-  const functionalGroups = [];
-  const functionalRules = [];
-  const functionalIpRules = [];
-  const priorityRules = [];
-  const finalRuleProviders = { ...baseRuleProviders };
-
-  const serviceGroupConfigs = serviceConfigs.filter((svc) => !svc.isNodeGroup);
   const { customProxyNames = [], customNodeGroup = null } = customInfo || {};
   const filteredProxyNames = filteredProxies.map((p) => p.name);
   const allProxyNames = [...filteredProxyNames, ...customProxyNames];
-  const selectNodeGroupNames = generatedNodeGroups.filter((g) => g.type === 'select').map((g) => g.name);
-  const baseGroupNames = baseGroups.filter((g) => ruleOptionsEnable[g.name]).map((g) => g.name);
   const customNodeGroupNames = customNodeGroup ? [customNodeGroup.name] : [];
 
   const chainGroup =
@@ -820,54 +866,20 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
       : null;
 
   if (minimalModeEnabled) {
-    const autoSelectGroupEnabled = ruleOptionsEnable.自动选择;
-
-    const defaultGroup = {
-      ...selectBaseOption,
-      name: '默认代理',
-      proxies: [...allProxyNames, ...(autoSelectGroupEnabled ? ['自动选择'] : [])],
-      icon: `${iconBaseUrl}Proxy.svg`,
-    };
-
-    const autoSelectGroup = {
-      ...urlTestBaseOption,
-      name: '自动选择',
-      proxies: allProxyNames,
-      hidden: true,
-    };
-
-    const directGroup = {
-      ...selectBaseOption,
-      name: '直连',
-      proxies: [...directProxies.map((p) => p.name)],
-      icon: `${iconBaseUrl}China.svg`,
-      hidden: true,
-    };
-
-    const globalGroup = {
-      ...selectBaseOption,
-      name: 'GLOBAL',
-      proxies: [
-        '默认代理',
-        ...customNodeGroupNames,
-        ...(chainGroup ? [chainGroup.name] : []),
-        ...(autoSelectGroupEnabled ? [autoSelectGroup.name] : []),
-        '直连',
-      ],
-      icon: `${iconBaseUrl}Global.svg`,
-    };
-
-    return {
-      globalGroup,
-      functionalGroups: [defaultGroup, ...(autoSelectGroupEnabled ? [autoSelectGroup] : [])],
-      functionalRules: [],
-      functionalIpRules: [],
-      priorityRules: [],
-      finalRuleProviders,
-      chainGroup,
-      directGroup,
-    };
+    return buildMinimalFunctionalGroups(allProxyNames, customNodeGroupNames, chainGroup);
   }
+
+  const selectNodeGroupNames = generatedNodeGroups.filter((g) => g.type === 'select').map((g) => g.name);
+  const baseGroupNames = baseGroups.filter((g) => ruleOptionsEnable[g.name]).map((g) => g.name);
+  const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;
+  const addAllNodesToServiceGroupsEnabled = ruleOptionsEnable.分流组添加所有节点;
+
+  const functionalGroups = [];
+  const functionalRules = [];
+  const functionalIpRules = [];
+  const priorityRules = [];
+  const finalRuleProviders = { ...baseRuleProviders };
+  const serviceGroupConfigs = serviceConfigs.filter((svc) => !svc.isNodeGroup);
 
   functionalGroups.push({
     ...selectBaseOption,
@@ -1309,7 +1321,7 @@ const proxyServerDns = ['114.114.114.114#DIRECT', 'tls://223.5.5.5#DIRECT', 'htt
 function buildRuleSetDnsPolicy() {
   if (ruleOptionsEnable.极简国内外分流模式) return {};
 
-  const foreignDnsWithoutSuffix = foreignDns.map((dns) => stripDnsSuffix(dns));
+  const foreignDnsWithoutSuffix = normalizeDnsList(foreignDns);
   const ruleSetDnsPolicy = {};
 
   for (const svc of serviceConfigs) {
@@ -1728,6 +1740,17 @@ function toNonEmptyList(raw) {
 }
 
 /**
+ * 归一化 DNS 字段：统一单值与数组为列表，剥离 #策略组后缀并剔除空项
+ *
+ * @param {string|string[]|null|undefined} dnsValue DNS 字段原始值（单个、数组或空值）
+ */
+function normalizeDnsList(dnsValue) {
+  return toNonEmptyList(dnsValue)
+    .map(stripDnsSuffix)
+    .filter((dns) => dns.length > 0);
+}
+
+/**
  * 解析 DNS 地址的 host 与端口，兼容 scheme / userinfo / 方括号 IPv6 / 端口 / 路径 / 查询，
  * 并忽略 #策略组后缀；未写端口时统一按 53 处理
  *
@@ -1832,9 +1855,9 @@ function isLocalListenTarget(target, listen) {
 }
 
 /**
- * 判断 policy 条目的 DNS 配置是否「有且仅有一条且指向本地 listen 监听」，用于 hosts 改写判定
+ * 判断 DNS 字段是否「有且仅有一条非空配置且指向本地 listen 监听」，用于 hosts 改写判定
  *
- * @param {string|string[]|null|undefined} dnsValue policy 条目的 DNS 配置（单个或列表）
+ * @param {string|string[]|null|undefined} dnsValue 待判断的 DNS 字段原始值（单个或列表）
  * @param {{ host: string, port: string }} listen parseListenValue 解析出的本地监听地址
  */
 function isSingleLocalListenDns(dnsValue, listen) {
@@ -1846,12 +1869,11 @@ function isSingleLocalListenDns(dnsValue, listen) {
 
 /**
  * 判断 DNS 是否应被过滤：system、本地回环地址、指向本地监听、常见公共 DNS
- * listen 为 parseListenValue 的解析结果
  *
  * @param {string} dns 待判断的 DNS 地址
  * @param {{ host: string, port: string }} listen parseListenValue 解析出的本地监听地址
  */
-function isCommonDns(dns, listen) {
+function shouldFilterDns(dns, listen) {
   const value = String(dns ?? '')
     .trim()
     .toLowerCase();
@@ -1864,6 +1886,20 @@ function isCommonDns(dns, listen) {
   return (
     target.host.length > 0 &&
     (commonDnsIps.has(target.host) || commonDnsKeywords.some((keyword) => target.host.includes(keyword)))
+  );
+}
+
+/**
+ * 收集节点域名集合：仅保留字符串 server，排除 IP 地址并统一转为小写
+ *
+ * @param {object[]} proxies 节点列表
+ */
+function collectProxyDomains(proxies) {
+  return new Set(
+    proxies
+      .filter((proxy) => typeof proxy.server === 'string')
+      .map((proxy) => proxy.server.toLowerCase())
+      .filter((server) => !isIpAddress(server)),
   );
 }
 
@@ -1881,57 +1917,41 @@ function isCommonDns(dns, listen) {
 function buildDnsAndHostsConfig(config, filteredProxies) {
   const originalDnsConfig = config.dns || {};
   const listen = parseListenValue(originalDnsConfig['listen']);
-
   const proxyServerNameservers = toNonEmptyList(originalDnsConfig['proxy-server-nameserver']);
-
   const policyEntries = Object.entries({
     ...originalDnsConfig['nameserver-policy'],
     ...originalDnsConfig['proxy-server-nameserver-policy'],
   });
 
-  const originalProxyDomains = new Set(
-    filteredProxies
-      .filter((proxy) => typeof proxy.server === 'string')
-      .map((proxy) => proxy.server.toLowerCase())
-      .filter((server) => !isIpAddress(server)),
-  );
+  const originalProxyDomains = collectProxyDomains(filteredProxies);
   const isOriginalProxyDomain = createDomainMatcher(originalProxyDomains);
 
   const shouldRewriteByProxyNameserver = isSingleLocalListenDns(proxyServerNameservers, listen);
-
   const shouldRewriteByPolicy = policyEntries.some(
     ([domain, dns]) => isOriginalProxyDomain(domain) && isSingleLocalListenDns(dns, listen),
   );
-
   const shouldRewriteByHosts =
     proxyServerNameservers.length === 0 || shouldRewriteByProxyNameserver || shouldRewriteByPolicy;
 
   const mappedProxies = shouldRewriteByHosts ? applyHostsToProxies(filteredProxies, config.hosts) : filteredProxies;
 
-  const proxyDomains = new Set(
-    mappedProxies
-      .filter((proxy) => typeof proxy.server === 'string')
-      .map((proxy) => proxy.server.toLowerCase())
-      .filter((server) => !isIpAddress(server)),
-  );
-
+  const proxyDomains = collectProxyDomains(mappedProxies);
   const matchProxyDomain = createDomainMatcher(proxyDomains);
 
   const privateDns = [
     ...new Set(
-      [...toNonEmptyList(originalDnsConfig['nameserver']), ...proxyServerNameservers]
-        .map(stripDnsSuffix)
-        .filter((dns) => dns.length > 0 && !isCommonDns(dns, listen)),
+      [...normalizeDnsList(originalDnsConfig['nameserver']), ...normalizeDnsList(proxyServerNameservers)].filter(
+        (dns) => !shouldFilterDns(dns, listen),
+      ),
     ),
   ];
 
   const nodeDomainPolicies = {};
+
   for (const [domain, dns] of policyEntries) {
     if (!matchProxyDomain(domain) || dns == null) continue;
 
-    const dnsList = toNonEmptyList(dns)
-      .map(stripDnsSuffix)
-      .filter((item) => item.length > 0);
+    const dnsList = normalizeDnsList(dns);
     if (dnsList.length === 0 || dnsList.some((item) => isLocalListenTarget(parseDnsAddress(item), listen))) continue;
 
     nodeDomainPolicies[domain] = Array.isArray(dns) ? dnsList : dnsList[0];
@@ -1947,11 +1967,10 @@ function buildDnsAndHostsConfig(config, filteredProxies) {
   }
 
   const matchedPolicyDomains = Object.keys(nodeDomainPolicies);
-  const proxyServerPolicy =
+  const allProxyDomainsCovered =
     proxyDomains.size === matchedPolicyDomains.length &&
-    matchedPolicyDomains.every((domain) => proxyDomains.has(domain.toLowerCase()))
-      ? simplifyDomainPolicy(nodeDomainPolicies)
-      : nodeDomainPolicies;
+    matchedPolicyDomains.every((domain) => proxyDomains.has(domain.toLowerCase()));
+  const proxyServerPolicy = allProxyDomainsCovered ? simplifyDomainPolicy(nodeDomainPolicies) : nodeDomainPolicies;
 
   const originalFakeIpFilter = toNonEmptyList(originalDnsConfig['fake-ip-filter']);
   const proxyFakeIpFilter = originalFakeIpFilter.filter((pattern) => matchProxyDomain(pattern));

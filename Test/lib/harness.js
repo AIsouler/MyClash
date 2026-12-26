@@ -126,6 +126,11 @@ class Harness {
     throw new Error(`${msg} | 未抛出预期异常`);
   }
 
+  /**
+   * 输出测试结果汇总并返回统计
+   *
+   * @returns {{ passed: number, failed: number }} 通过/失败用例数
+   */
   summary() {
     console.log(`\n  ── ${this.label} 测试结果 ──`);
     console.log(`     通过: ${this.passed}  失败: ${this.failed}`);

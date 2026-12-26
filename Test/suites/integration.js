@@ -18,6 +18,99 @@ const groupByName = (groups, name) => groups.find((g) => g.name === name);
 const proxyNames = (proxies) => proxies.map((p) => p.name);
 
 /**
+ * 校验一次 main() 输出的结构不变量：策略组成员引用闭合、default-selected 合法、
+ * 规则与 DNS 引用的规则集/目标存在，以及 rule-provider 元信息与内核契约一致。
+ *
+ * @param {object} h 测试执行器（Harness 实例）
+ * @param {object} api 已加载脚本导出的符号集合（用于判断内核契约差异）
+ * @param {object} out main() 产出的覆写配置
+ * @param {string} label 场景标签（用于失败提示）
+ */
+function verifyOutputInvariants(h, api, out, label) {
+  const proxyNameList = out.proxies.map((proxy) => proxy.name);
+  const groupNameList = out['proxy-groups'].map((group) => group.name);
+  const builtinTargets = ['DIRECT', 'REJECT', 'REJECT-DROP', 'PASS'];
+  const validTargets = new Set([...proxyNameList, ...groupNameList, ...builtinTargets]);
+
+  h.assertEqual(new Set(proxyNameList).size, proxyNameList.length, `${label}｜节点名称不应重复`);
+  h.assertEqual(new Set(groupNameList).size, groupNameList.length, `${label}｜策略组名称不应重复`);
+
+  for (const group of out['proxy-groups']) {
+    h.assert(Array.isArray(group.proxies), `${label}｜策略组「${group.name}」缺少 proxies 列表`);
+    for (const member of group.proxies) {
+      h.assert(validTargets.has(member), `${label}｜策略组「${group.name}」引用了不存在的成员「${member}」`);
+    }
+    if ('default-selected' in group) {
+      h.assert(
+        group.proxies.includes(group['default-selected']),
+        `${label}｜策略组「${group.name}」的 default-selected「${group['default-selected']}」不在成员列表中`,
+      );
+    }
+  }
+
+  const providerNames = new Set(Object.keys(out['rule-providers'] || {}));
+  for (const rule of out.rules) {
+    for (const match of rule.matchAll(/RULE-SET,([^,()]+)/g)) {
+      h.assert(providerNames.has(match[1]), `${label}｜规则「${rule}」引用了不存在的规则集「${match[1]}」`);
+    }
+    const ruleBody = rule.endsWith(',no-resolve') ? rule.slice(0, -',no-resolve'.length) : rule;
+    const target = ruleBody.slice(ruleBody.lastIndexOf(',') + 1);
+    h.assert(validTargets.has(target), `${label}｜规则「${rule}」引用了不存在的目标「${target}」`);
+  }
+
+  const dns = out.dns || {};
+  for (const entry of dns['fake-ip-filter'] || []) {
+    if (!entry.startsWith('rule-set:')) continue;
+    const providerName = entry.slice('rule-set:'.length);
+    h.assert(providerNames.has(providerName), `${label}｜fake-ip-filter 引用了不存在的规则集「${providerName}」`);
+  }
+  for (const [policyKey, policyValue] of Object.entries(dns['nameserver-policy'] || {})) {
+    if (policyKey.startsWith('rule-set:')) {
+      const providerName = policyKey.slice('rule-set:'.length);
+      h.assert(providerNames.has(providerName), `${label}｜nameserver-policy 引用了不存在的规则集「${providerName}」`);
+    }
+    for (const item of Array.isArray(policyValue) ? policyValue : [policyValue]) {
+      if (typeof item !== 'string') continue;
+      const hashIndex = item.indexOf('#');
+      if (hashIndex === -1) continue;
+      const target = item.slice(hashIndex + 1);
+      h.assert(validTargets.has(target), `${label}｜nameserver-policy 条目「${item}」引用了不存在的目标「${target}」`);
+    }
+  }
+
+  for (const [name, provider] of Object.entries(out['rule-providers'] || {})) {
+    h.assert(
+      typeof provider.url === 'string' && provider.url.endsWith('.mrs'),
+      `${label}｜规则集「${name}」url 应以 .mrs 结尾`,
+    );
+    h.assert(
+      typeof provider.path === 'string' && provider.path.startsWith('./ruleset/') && provider.path.endsWith('.mrs'),
+      `${label}｜规则集「${name}」path 应为 ./ruleset/*.mrs`,
+    );
+    h.assert(
+      provider.behavior === 'domain' || provider.behavior === 'ipcidr',
+      `${label}｜规则集「${name}」behavior 应为 domain 或 ipcidr`,
+    );
+
+    if (api.Compatible_With_Bettbox) {
+      const bundlePath = provider['path-in-bundle'];
+      const behaviorDir = provider.behavior === 'domain' ? 'geosite' : 'geoip';
+      h.assert(typeof bundlePath === 'string', `${label}｜规则集「${name}」缺少 path-in-bundle`);
+      h.assert(
+        bundlePath.startsWith(`geo/${behaviorDir}/`),
+        `${label}｜规则集「${name}」path-in-bundle「${bundlePath}」与 behavior「${provider.behavior}」不匹配`,
+      );
+      h.assert(
+        provider.url.endsWith(`/${bundlePath.slice('geo/'.length)}`),
+        `${label}｜规则集「${name}」url「${provider.url}」与 path-in-bundle「${bundlePath}」不对应`,
+      );
+    } else {
+      h.assert(!('path-in-bundle' in provider), `${label}｜规则集「${name}」不应包含 path-in-bundle`);
+    }
+  }
+}
+
+/**
  * 集成测试：直接调用 main() 对模拟订阅进行覆写并断言输出。
  *
  * 同一套断言由所有脚本共用（mihomo 版 + concord 版），脚本本身只是数据条目。
@@ -900,14 +993,14 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       );
     }),
   );
-  h.test('生成地区自动选择组=false → 无自动选择组', () =>
-    withOptions(api, { 生成地区自动选择组: false }, () => {
-      const out = api.main(fx.minimalSubscription());
-      h.assert(!out['proxy-groups'].some((g) => g.name.endsWith('-自动选择')), '不应有自动选择组');
-      h.assert(groupByName(out['proxy-groups'], '香港'), '香港组仍应存在');
-    }),
-  );
   if (!script.meta.smart) {
+    h.test('生成地区自动选择组=false → 无自动选择组', () =>
+      withOptions(api, { 生成地区自动选择组: false }, () => {
+        const out = api.main(fx.minimalSubscription());
+        h.assert(!out['proxy-groups'].some((g) => g.name.endsWith('-自动选择')), '不应有自动选择组');
+        h.assert(groupByName(out['proxy-groups'], '香港'), '香港组仍应存在');
+      }),
+    );
     h.test('生成地区自动选择组=true → 自动选择组排在地区组之后', () => {
       const out = api.main(fx.minimalSubscription());
       const names = out['proxy-groups'].map((g) => g.name);
@@ -1474,6 +1567,64 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
   h.test('无有效节点（空列表 / 全部可过滤）→ 抛错', () => {
     h.assertThrows(() => api.main(fx.emptySubscription()), /未找到任何代理节点/);
     h.assertThrows(() => api.main(fx.allFilteredSubscription()), /未找到任何代理节点/);
+  });
+
+  // ---------------- 输出结构不变量 ----------------
+  h.section('集成测试 · 输出结构不变量');
+
+  h.test('静态配置契约：名称唯一、布尔开关齐全且符合 Bettbox 契约', () => {
+    for (const [name, value] of Object.entries(api.ruleOptionsEnable)) {
+      h.assertEqual(typeof value, 'boolean', `ruleOptionsEnable.${name} 应为布尔值`);
+    }
+
+    const serviceNames = api.serviceConfigs.map((svc) => svc.name);
+    h.assertEqual(new Set(serviceNames).size, serviceNames.length, 'serviceConfigs 名称不应重复');
+    for (const svc of api.serviceConfigs) {
+      h.assertEqual(typeof api.ruleOptionsEnable[svc.name], 'boolean', `serviceConfigs「${svc.name}」缺少布尔开关`);
+    }
+    for (const nodeGroupDef of api.nodeGroupDefinitions) {
+      h.assertEqual(
+        typeof api.ruleOptionsEnable[nodeGroupDef.name],
+        'boolean',
+        `nodeGroupDefinitions「${nodeGroupDef.name}」缺少布尔开关`,
+      );
+    }
+    for (const baseGroup of api.baseGroups) {
+      h.assert(serviceNames.includes(baseGroup.name), `基础策略组「${baseGroup.name}」应包含在 serviceConfigs 中`);
+    }
+
+    if (api.Compatible_With_Bettbox) {
+      h.assertEqual(api.Compatible_With_Bettbox.ruleOptionsEnable, true, 'Bettbox 契约应声明 ruleOptionsEnable');
+      h.assertDeep(
+        api.Compatible_With_Bettbox.policyGroupOptions,
+        serviceNames,
+        'policyGroupOptions 应与 serviceConfigs 名称及顺序一致',
+      );
+    }
+  });
+
+  h.test('输出引用完整性：策略组成员、default-selected、规则与 DNS 引用均可解析', () => {
+    const outputs = [['默认配置', api.main(fx.typicalSubscription())]];
+    outputs.push([
+      '极简国内外分流模式',
+      withOptions(api, { 极简国内外分流模式: true }, () => api.main(fx.typicalSubscription())),
+    ]);
+    outputs.push([
+      '分流组添加所有节点 + 隐藏手动选择组',
+      withOptions(api, { 分流组添加所有节点: true, 隐藏地区手动选择组: true }, () =>
+        api.main(fx.typicalSubscription()),
+      ),
+    ]);
+
+    const chainApi = loadScript(scriptFile, (code) =>
+      code.replace('const customProxyConfigs = [];', chainCustomInjection),
+    );
+    outputs.push([
+      '链式代理',
+      withOptions(chainApi, { 链式代理: true }, () => chainApi.main(fx.typicalSubscription())),
+    ]);
+
+    for (const [label, out] of outputs) verifyOutputInvariants(h, api, out, label);
   });
 }
 
