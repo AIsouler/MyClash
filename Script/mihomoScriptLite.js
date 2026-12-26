@@ -28,19 +28,20 @@ const ruleOptionsEnable = {
   Steam: true, // Steam游戏平台
   AdBlock: true, // 广告拦截
 
-  // 地区策略组
-  香港: true, // 香港地区策略组
-  日本: true, // 日本地区策略组
-  美国: true, // 美国地区策略组
-  新加坡: true, // 新加坡地区策略组
-  台湾: true, // 台湾地区策略组
+  // 节点策略组
+  香港: true, // 香港节点策略组
+  日本: true, // 日本节点策略组
+  美国: true, // 美国节点策略组
+  新加坡: true, // 新加坡节点策略组
+  台湾: true, // 台湾节点策略组
+  低倍率节点: true, // 低倍率节点策略组
+  高倍率节点: true, // 高倍率节点策略组
+  家宽节点: true, // 家宽节点策略组
 
   // 以下为非分流策略配置
   极简国内外分流模式: false, // 是否启用极简国内外分流模式
-  生成地区自动选择组: true, // 是否为各节点组生成“名称-自动选择”组
-  隐藏地区手动选择组: false, // 是否隐藏各节点组的手动选择组及“直连”组
-  生成高低倍率组: true, // 是否生成低倍率/高倍率节点组
-  生成家宽节点组: true, // 是否生成家宽（住宅/原生 IP）节点组
+  生成地区自动选择组: true, // 是否为各节点策略组生成“名称-自动选择”组
+  隐藏地区手动选择组: false, // 是否隐藏各节点策略组的手动选择组及“直连”组
   分流组添加所有节点: false, // 是否为各分流组添加全部节点（拒绝类分流组除外）
   过滤低倍率节点: false, // 是否过滤低倍率节点
   过滤高倍率节点: false, // 是否过滤高倍率节点
@@ -136,22 +137,29 @@ const iconBaseUrl = 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/
 // 规则集 URL 公共前缀
 const ruleSetBaseUrl = 'https://fastly.jsdelivr.net/gh/appshubcc/bett-rules@meta/geo/';
 
-// 定义地区策略组
-const regionDefinitions = [
+// 定义节点策略组（地区 / 倍率 / 家宽）
+const lowRateGroupName = '低倍率节点';
+const highRateGroupName = '高倍率节点';
+const homeGroupName = '家宽节点';
+
+const nodeGroupDefinitions = [
   {
     name: '香港',
+    type: 'region',
     flag: '🇭🇰',
     regex: /🇭🇰|香港|(?<![A-Za-z])HKG?(?![A-Za-z])|hong\s*kong/i,
     icon: `${iconBaseUrl}HongKong.svg`,
   },
   {
     name: '日本',
+    type: 'region',
     flag: '🇯🇵',
     regex: /🇯🇵|日本|东京|大阪|京都|(?<![A-Za-z])JPN?(?![A-Za-z])|japan/i,
     icon: `${iconBaseUrl}Japan.svg`,
   },
   {
     name: '美国',
+    type: 'region',
     flag: '🇺🇸',
     regex:
       /🇺🇸|美国|纽约|洛杉矶|旧金山|芝加哥|休斯顿|迈阿密|西雅图|波士顿|华盛顿|拉斯维加斯|圣何塞|(?<![A-Za-z])USA?(?![A-Za-z])|america|united\s*states/i,
@@ -159,50 +167,41 @@ const regionDefinitions = [
   },
   {
     name: '新加坡',
+    type: 'region',
     flag: '🇸🇬',
     regex: /🇸🇬|新加坡|狮城|(?<![A-Za-z])SGP?(?![A-Za-z])|singapore/i,
     icon: `${iconBaseUrl}Singapore.svg`,
   },
   {
     name: '台湾',
+    type: 'region',
     flag: '🇹🇼',
     regex: /🇹🇼|台湾|台北|高雄|(?<![A-Za-z])TWN?(?![A-Za-z])|taiwan/i,
     icon: `${iconBaseUrl}Taiwan.svg`,
   },
-];
 
-// 定义倍率策略组
-const lowRateGroupName = '低倍率节点';
-const highRateGroupName = '高倍率节点';
-
-const rateNodeGroupDefinitions = [
   {
     name: lowRateGroupName,
+    type: 'rate',
     regex:
       /^(?!.*(?:剩|期)).*(?:(?<![\d.])0(\.[0-5]|[*×✕✖⨯⨉x倍]))|(?:[*×✕✖⨯⨉x]0(?!\.))|^(?!.*(?:客户端|软件)).*下载|低倍|实验性|(?<![A-Za-z])free(?![A-Za-z])/i,
     icon: `${iconBaseUrl}Available.svg`,
   },
   {
     name: highRateGroupName,
+    type: 'rate',
     regex:
       /(?:[*×✕✖⨯⨉x](?:[2-9]\d*|[1-9]\d+)(?:\.\d+)?)|(?:(?<![\d.])(?:[2-9]\d*|[1-9]\d+)(?:\.\d+)?(?:倍|[*×✕✖⨯⨉x]))/i,
     icon: `${iconBaseUrl}Airport.svg`,
   },
-];
 
-// 定义家宽（住宅/原生 IP）节点策略组
-const homeGroupName = '家宽节点';
-
-const homeNodeGroupDefinitions = [
   {
     name: homeGroupName,
+    type: 'home',
     regex: /家宽|住宅|原生\s*IP|家庭宽带|\bISP\b|\bRES\b|residential/i,
     icon: `${iconBaseUrl}Home.svg`,
   },
 ];
-
-// 全部策略组定义（地区 + 倍率 + 家宽），统一用于节点匹配与归类
-const allNodeGroupDefinitions = [...regionDefinitions, ...rateNodeGroupDefinitions, ...homeNodeGroupDefinitions];
 
 // Rule Providers 通用配置
 const domainRuleProviderBase = {
@@ -350,14 +349,14 @@ const baseGroups = [
   },
 ];
 
-// 仅用于在Bettbox上显示图形化界面
-const regionServiceConfigs = regionDefinitions.map((region) => ({
-  name: region.name,
-  icon: region.icon,
-  isRegionGroup: true,
+// 仅用于在 Bettbox 上显示图形化界面（地区 / 低倍率 / 高倍率 / 家宽节点策略组）
+const nodeServiceConfigs = nodeGroupDefinitions.map((nodeGroupDef) => ({
+  name: nodeGroupDef.name,
+  icon: nodeGroupDef.icon,
+  isNodeGroup: true,
 }));
 
-// 定义策略组配置（基础策略组 + 分流策略组 + 地区策略组）
+// 定义策略组配置（基础策略组 + 分流策略组 + 节点策略组）
 const serviceConfigs = [
   ...baseGroups,
   {
@@ -460,12 +459,12 @@ const serviceConfigs = [
     icon: `${iconBaseUrl}AdBlock.svg`,
     rules: ['RULE-SET,category-ads,AdBlock'],
   },
-  ...regionServiceConfigs,
+  ...nodeServiceConfigs,
 ];
 
 /**
  * 适配 Bettbox 策略组开关
- * 声明哪些开关属于策略组：基础策略组 + 全部分流策略组 + 地区策略组。
+ * 声明哪些开关属于策略组：基础策略组 + 全部分流策略组 + 节点策略组（地区 / 低倍率 / 高倍率 / 家宽）。
  */
 Compatible_With_Bettbox.policyGroupOptions = serviceConfigs.map((svc) => svc.name);
 
@@ -496,7 +495,7 @@ function toMatchableName(name) {
 const nodeGroupMatchCache = new Map();
 
 /**
- * 获取节点名命中的节点组定义列表（带缓存）
+ * 获取节点名命中的节点策略组定义列表（带缓存）
  *
  * @param {string} proxyName 节点名称
  */
@@ -506,7 +505,7 @@ function getMatchedNodeGroups(proxyName) {
   }
 
   const matchableName = toMatchableName(proxyName);
-  const matchedNodeGroups = allNodeGroupDefinitions.filter((nodeGroupDef) => nodeGroupDef.regex.test(matchableName));
+  const matchedNodeGroups = nodeGroupDefinitions.filter((nodeGroupDef) => nodeGroupDef.regex.test(matchableName));
   nodeGroupMatchCache.set(proxyName, matchedNodeGroups);
 
   return matchedNodeGroups;
@@ -607,7 +606,7 @@ function filterAndNormalizeProxies(config) {
 
     if (!filterNonRegionProxiesEnabled) return true;
 
-    const isRegionProxy = matchedNodeGroups.some((nodeGroupDef) => regionDefinitions.includes(nodeGroupDef));
+    const isRegionProxy = matchedNodeGroups.some((nodeGroupDef) => nodeGroupDef.type === 'region');
 
     return isRegionProxy || !excludeFilter.test(matchableName);
   });
@@ -645,10 +644,10 @@ function filterAndNormalizeProxies(config) {
   return filteredProxies;
 }
 
-// ---构建节点组（地区/倍率/家宽/其他）---
+// ---构建节点策略组（地区/倍率/家宽/其他）---
 
 /**
- * 构建节点组（地区/倍率/家宽/其他），可附带“名称-自动选择”组
+ * 构建节点策略组（地区/倍率/家宽/其他），可附带“名称-自动选择”组
  *
  * @param {string} name 策略组名称
  * @param {string} icon 策略组图标 URL
@@ -687,31 +686,21 @@ function createNodeGroup(name, icon, proxies) {
 }
 
 /**
- * 将节点按地区/倍率/家宽归类，构建对应节点组与“其他节点”组
+ * 将节点按地区/倍率/家宽归类，构建对应节点策略组与“其他节点”组
  *
  * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表
  * @param {object[]} customProxies 标准化后的自定义节点列表
  */
 function buildNodeGroups(filteredProxies, customProxies) {
-  const generateRateGroupEnabled = ruleOptionsEnable.生成高低倍率组;
-  const generateHomeGroupEnabled = ruleOptionsEnable.生成家宽节点组;
+  const isNodeGroupEnabled = (nodeGroupDef) => Boolean(ruleOptionsEnable[nodeGroupDef.name]);
 
-  // 开关统一按真值语义：缺省/未定义视为关闭，与分流组开关保持一致
-  const isRegionEnabled = (nodeGroupDef) => Boolean(ruleOptionsEnable[nodeGroupDef.name]);
-  const isNodeGroupEnabled = (nodeGroupDef) =>
-    regionDefinitions.includes(nodeGroupDef)
-      ? isRegionEnabled(nodeGroupDef)
-      : rateNodeGroupDefinitions.includes(nodeGroupDef)
-        ? generateRateGroupEnabled
-        : generateHomeGroupEnabled;
-
-  const proxyNamesByNodeGroup = Object.fromEntries(allNodeGroupDefinitions.map(({ name }) => [name, []]));
+  const proxyNamesByNodeGroup = Object.fromEntries(nodeGroupDefinitions.map(({ name }) => [name, []]));
   const otherProxyNames = [];
 
   for (const proxy of [...filteredProxies, ...customProxies]) {
     const matchedNodeGroups = getMatchedNodeGroups(proxy.name);
     const isRegionProxy = matchedNodeGroups.some(
-      (nodeGroupDef) => regionDefinitions.includes(nodeGroupDef) && isRegionEnabled(nodeGroupDef),
+      (nodeGroupDef) => nodeGroupDef.type === 'region' && isNodeGroupEnabled(nodeGroupDef),
     );
 
     for (const nodeGroupDef of matchedNodeGroups) {
@@ -723,7 +712,7 @@ function buildNodeGroups(filteredProxies, customProxies) {
     }
   }
 
-  const generatedNodeGroups = allNodeGroupDefinitions
+  const generatedNodeGroups = nodeGroupDefinitions
     .filter((nodeGroupDef) => proxyNamesByNodeGroup[nodeGroupDef.name].length > 0 && isNodeGroupEnabled(nodeGroupDef))
     .flatMap((nodeGroupDef) =>
       createNodeGroup(nodeGroupDef.name, nodeGroupDef.icon, proxyNamesByNodeGroup[nodeGroupDef.name]),
@@ -812,7 +801,7 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
   const priorityRules = [];
   const finalRuleProviders = { ...baseRuleProviders };
 
-  const serviceGroupConfigs = serviceConfigs.filter((svc) => !svc.isRegionGroup);
+  const serviceGroupConfigs = serviceConfigs.filter((svc) => !svc.isNodeGroup);
   const { customProxyNames = [], customNodeGroup = null } = customInfo || {};
   const filteredProxyNames = filteredProxies.map((p) => p.name);
   const allProxyNames = [...filteredProxyNames, ...customProxyNames];

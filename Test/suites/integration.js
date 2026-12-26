@@ -858,11 +858,11 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assert(groupByName(out['proxy-groups'], '日本'), '日本组仍应存在');
     }),
   );
-  h.test('生成高低倍率组=false → 不生成高低倍率组，节点按地区归类', () =>
-    withOptions(api, { 生成高低倍率组: false }, () => {
+  h.test('低倍率节点=false → 不生成低倍率组，高倍率组照常生成', () =>
+    withOptions(api, { 低倍率节点: false }, () => {
       const out = api.main(fx.typicalSubscription());
       h.assert(!groupByName(out['proxy-groups'], '低倍率节点'), '不应生成低倍率组');
-      h.assert(!groupByName(out['proxy-groups'], '高倍率节点'), '不应生成高倍率组');
+      h.assert(groupByName(out['proxy-groups'], '高倍率节点'), '高倍率组应照常生成');
       h.assert(
         proxyNames(out.proxies).some((n) => n.includes('0.3x')),
         '低倍率节点仍应保留',
@@ -873,11 +873,30 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       );
       h.assert(
         groupByName(out['proxy-groups'], '香港').proxies.some((n) => n.includes('0.5倍')),
-        '倍率节点应按地区归类',
+        '低倍率节点应按地区归类',
       );
       h.assert(
         groupByName(out['proxy-groups'], '日本').proxies.some((n) => n.includes('0.3x')),
-        '倍率节点应按地区归类',
+        '低倍率节点应按地区归类',
+      );
+    }),
+  );
+  h.test('高倍率节点=false → 不生成高倍率组，低倍率组照常生成', () =>
+    withOptions(api, { 高倍率节点: false }, () => {
+      const out = api.main(fx.typicalSubscription());
+      h.assert(!groupByName(out['proxy-groups'], '高倍率节点'), '不应生成高倍率组');
+      h.assert(groupByName(out['proxy-groups'], '低倍率节点'), '低倍率组应照常生成');
+      h.assert(
+        proxyNames(out.proxies).some((n) => n.includes('2x 速率')),
+        '高倍率节点仍应保留',
+      );
+      h.assert(
+        groupByName(out['proxy-groups'], '香港').proxies.some((n) => n.includes('2x 速率')),
+        '高倍率节点应按地区归类',
+      );
+      h.assert(
+        groupByName(out['proxy-groups'], '美国').proxies.some((n) => n.includes('US*3')),
+        '高倍率节点应按地区归类',
       );
     }),
   );
@@ -1042,26 +1061,37 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     }),
   );
   // 开关顺序由脚本自身的 ruleOptionsEnable 决定，与引擎无关，所有脚本共用
-  h.test('地区开关顺序：ruleOptionsEnable 键顺序', () => {
+  h.test('节点策略组开关顺序：地区开关之后紧跟倍率与家宽节点开关', () => {
     const keys = Object.keys(api.ruleOptionsEnable);
     const idx = (name) => keys.indexOf(name);
     h.assert(idx('香港') > idx('AdBlock'), '地区开关应排在分流开关之后');
-    h.assert(idx('台湾') < idx('极简国内外分流模式'), '地区开关应排在非分流开关之前');
+    const strategyGroupKeys = [...script.meta.regions, '低倍率节点', '高倍率节点', '家宽节点'];
+    for (const name of strategyGroupKeys) {
+      h.assert(idx(name) >= 0, `${name} 开关应存在`);
+      h.assert(idx(name) < idx('极简国内外分流模式'), `${name} 应排在非分流开关之前`);
+    }
+    h.assert(idx('低倍率节点') > idx(script.meta.regions.at(-1)), '低倍率节点开关应排在地区开关之后');
+    h.assert(idx('高倍率节点') > idx('低倍率节点'), '高倍率节点开关应排在低倍率节点之后');
+    h.assert(idx('家宽节点') > idx('高倍率节点'), '家宽节点开关应排在高倍率节点之后');
+    h.assert(!keys.includes('生成高低倍率组'), '旧的高低倍率合并开关应已移除');
   });
   // Bettbox 图形化界面的注册顺序：仅仍声明 Compatible_With_Bettbox 的脚本（mihomo 版）适用
   if (api.Compatible_With_Bettbox) {
-    h.test('Bettbox 第一页注册：地区组排在分流组之后', () => {
+    h.test('Bettbox 第一页注册：节点策略组开关排在分流组之后', () => {
       const opts = api.Compatible_With_Bettbox.policyGroupOptions;
-      const regions = ['香港', '日本', '美国', '新加坡', '台湾'];
+      const regions = script.meta.regions;
       for (const region of regions) {
         h.assert(opts.includes(region), `${region} 应注册到 Bettbox 第一页`);
       }
       h.assert(!opts.includes('其他节点'), '其他节点不应注册开关');
-      for (const name of ['低倍率节点', '高倍率节点', '家宽节点']) {
-        h.assert(!opts.includes(name), `${name} 不应注册到第一页`);
-      }
       const firstRegion = Math.min(...regions.map((name) => opts.indexOf(name)));
       h.assert(firstRegion > opts.indexOf('AdBlock'), '地区组应排在分流组之后');
+      const groupSwitches = ['低倍率节点', '高倍率节点', '家宽节点'];
+      const lastRegion = Math.max(...regions.map((name) => opts.indexOf(name)));
+      for (const name of groupSwitches) {
+        h.assert(opts.includes(name), `${name} 应注册到 Bettbox 第一页`);
+        h.assert(opts.indexOf(name) > lastRegion, `${name} 应排在地区开关之后`);
+      }
     });
   }
   h.test('地区组全关 → 其他节点、倍率组与家宽组照常生成', () =>
@@ -1214,8 +1244,8 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     );
     h.assert(groupByName(out['proxy-groups'], '默认代理').proxies.includes('家宽节点'), '默认代理应含家宽节点组');
   });
-  h.test('生成家宽节点组=false → 不生成家宽节点组，节点仍按地区/其他归类', () =>
-    withOptions(api, { 生成家宽节点组: false }, () => {
+  h.test('家宽节点=false → 不生成家宽节点组，节点仍按地区/其他归类', () =>
+    withOptions(api, { 家宽节点: false }, () => {
       const out = api.main(fx.homeBroadbandSubscription());
       h.assert(!groupByName(out['proxy-groups'], '家宽节点'), '不应生成家宽节点组');
       h.assert(!groupByName(out['proxy-groups'], '家宽节点-自动选择'), '不应生成家宽自动选择组');
