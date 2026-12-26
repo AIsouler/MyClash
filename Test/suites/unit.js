@@ -77,7 +77,7 @@ function runUnitTests(h, api) {
     h.assert(!matched('🇸🇬 新加坡 06').includes('家宽节点'));
   });
 
-  h.section('单元测试 · toMatchableName（仅供匹配的不可见字符剥离）');
+  h.section('单元测试 · toMatchableName（零宽/不可见字符剥离）');
   h.test('剥离零宽/不可见字符', () => h.assertEqual(api.toMatchableName('H\u200BK\u200B \u200B0\u200B1'), 'HK 01'));
   h.test('剥离双向控制符 / 隐形运算符 / 隔离符', () =>
     h.assertEqual(api.toMatchableName('H\u202AK\u2060\u2063\u2066J\u2069P\u00AD \u180E01'), 'HKJP 01'),
@@ -99,6 +99,15 @@ function runUnitTests(h, api) {
   h.test('已有国旗保持不变', () => h.assertEqual(api.normalizeProxyName({ name: '🇭🇰 香港 01' }).name, '🇭🇰 香港 01'));
   h.test('多余空格被折叠', () => h.assertEqual(api.normalizeProxyName({ name: '日本  大阪' }).name, '🇯🇵 日本 大阪'));
   h.test('无法识别地区保持原名', () => h.assertEqual(api.normalizeProxyName({ name: '随机' }).name, '随机'));
+  h.test('剥离零宽/不可见字符后再补国旗', () =>
+    h.assertEqual(api.normalizeProxyName({ name: 'H\u200BK\u200B \u200B0\u200B1' }).name, '🇭🇰 HK 01'),
+  );
+  h.test('剥离不可见字符后折叠空格', () =>
+    h.assertEqual(api.normalizeProxyName({ name: '\u200B日本\u200B  大阪\u3164' }).name, '🇯🇵 日本 大阪'),
+  );
+  h.test('仅含零宽/不可见字符时保留原名兜底', () =>
+    h.assertEqual(api.normalizeProxyName({ name: '\u200B\uFEFF' }).name, '\u200B\uFEFF'),
+  );
 
   h.section('单元测试 · buildCustomGroup（自定义节点组）');
   const mkCustomProxy = (name) => ({

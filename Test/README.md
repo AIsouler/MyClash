@@ -52,15 +52,15 @@ pnpm install
 - `shouldFilterDns`：需过滤的 DNS 判定（`system`、常见公共 DNS、任意本地回环地址（端口 / `listen` 不匹配也过滤）、与 `listen` host/端口一致的本地监听地址；空值与私有 DNS 不过滤）
 - `simplifyDomainPolicy`：相同 DNS 的节点域名按后缀压缩为 `.` 规则（只覆盖子域，不吞掉后缀本身），不同 DNS 或不足三段时保留精确规则
 - `getMatchedNodeGroups`：香港 / 日本 / 美国 / 新加坡 / 台湾以及低/高倍率匹配；家宽关键词匹配；名称夹零宽/不可见字符时倍率匹配仍生效
-- `toMatchableName`：取节点名「可用于匹配」的形式——剥离零宽/不可见字符（含双向控制符、隐形运算符、隔离符、谚文填充符、BOM），保留 ZWJ/ZWNJ 与变体选择符；仅供正则匹配使用，不改动原节点名
-- `normalizeProxyName`：自动补国旗、折叠空格、保持原名
+- `toMatchableName`：剥离节点名中的零宽/不可见字符（含双向控制符、隐形运算符、隔离符、谚文填充符、BOM），保留 ZWJ/ZWNJ 与变体选择符；供正则匹配与节点名标准化使用，纯函数不改动原节点名
+- `normalizeProxyName`：剥离零宽/不可见字符、自动补国旗、折叠空格、无变化保持原名、仅含不可见字符时保留原名兜底
 - `fixDialerProxy`：引用目标不存在时移除引用、无引用字段时原样返回（引用改名/保留由集成测试覆盖）
 - `buildCustomGroup`：未配置自定义节点时不生成组、未重名保持原名、前缀后仍重名继续加前缀、链式代理启用但未配置节点时抛错
 
 ### 集成测试（main 覆写）
 
 - 节点过滤（direct/reject/rematch/dns/信息节点，Concord 版另过滤 tailscale）、标准化补国旗、dialer-proxy 修复
-- 节点名含零宽字符（`invisibleCharsSubscription`）：地区识别、信息节点过滤、倍率判断均不受影响；且节点名**不被改写**（不可见字符原样保留，只额外补国旗），dialer-proxy 引用照常同步
+- 节点名含零宽字符（`invisibleCharsSubscription`）：匹配与输出前均剥离不可见字符，地区识别、信息节点过滤、倍率判断均不受影响，输出节点名不再含不可见字符（只额外补国旗），dialer-proxy 引用同步为剥离后的名字
 - GLOBAL 策略组聚合所有策略组
 - DNS 与 hosts（`default-nameserver` 与 `proxy-server-nameserver` 分别使用固定公共 DNS；私有 DNS 取自 `nameserver` 与 `proxy-server-nameserver` 的并集，剔除公共 DNS、本地回环地址与指向本地监听的地址后剥离 `#` 后缀；节点域名策略合并 `nameserver-policy` 与 `proxy-server-nameserver-policy`（同名键后者覆盖）；公共 DNS 过滤按 host 判定：IP 归一化后精确比对、域名只匹配 host 关键字，路径/查询串中的关键字不参与；指向本地监听的 DNS（判定规则见下）一并过滤）
   - hosts 改写条件（满足任意一个即可）：

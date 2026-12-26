@@ -300,8 +300,8 @@ function withInvisibleChars(name) {
 
 /**
  * 节点名含零宽/不可见字符的场景。
- * 期望：匹配期剥离不可见字符后地区识别、信息节点过滤都应正常，
- * 但节点名本身**不得被改写**（保留原样，含不可见字符）。
+ * 期望：匹配与输出前均剥离不可见字符，地区识别、信息节点过滤都应正常，
+ * 输出的节点名不再含不可见字符（仅额外补国旗），dialer-proxy 引用同步为剥离后的名字。
  */
 function invisibleCharsSubscription() {
   const zw = withInvisibleChars;

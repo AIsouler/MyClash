@@ -437,12 +437,12 @@ const serviceConfigs = [
  * 刻意排除两类「有语义」的字符，避免误伤：
  * - U+200C / U+200D（ZWNJ / ZWJ）：参与连字与 emoji 组合，删掉会改变字形；
  * - U+FE00–U+FE0F 及 U+E0100–U+E01EF（变体选择符）：控制 emoji 呈现方式。
- * 其余零宽/不可见字符不含任何语义，只用于干扰匹配，可安全忽略。
+ * 其余零宽/不可见字符不含任何语义，只用于干扰匹配，匹配与输出节点名时均会剥离。
  */
 const invisibleCharsRegex = /[\u00AD\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u115F\u1160\u3164\uFFA0]/g;
 
 /**
- * 取节点名「可用于匹配」的形式：剥离零宽/不可见字符
+ * 剥离节点名中的零宽/不可见字符：用于正则匹配，也用于输出前标准化节点名
  *
  * @param {string} name 节点原始名称（非字符串原样返回）
  */
@@ -476,16 +476,19 @@ function getMatchedNodeGroups(proxyName) {
 const flagRegex = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
 
 /**
- * 标准化节点名称：补全地区国旗、折叠多余空格，并预缓存匹配结果
+ * 标准化节点名称：剥离零宽/不可见字符、补全地区国旗、折叠多余空格，并预缓存匹配结果
+ * 剥离后为空白（如名称仅含零宽/不可见字符）时保留原名兜底，避免空节点名进入配置
  *
  * @param {object} proxy 代理节点配置对象（需含 name 字段）
  */
 function normalizeProxyName(proxy) {
   const originalName = proxy.name;
+  const strippedName = toMatchableName(originalName);
+  if (!strippedName.trim()) return proxy;
 
-  const flag = originalName.match(flagRegex)?.[0];
+  const flag = strippedName.match(flagRegex)?.[0];
 
-  const nameWithoutFlag = (flag ? originalName.replace(flag, '') : originalName).replace(/\s+/g, ' ').trim();
+  const nameWithoutFlag = (flag ? strippedName.replace(flag, '') : strippedName).replace(/\s+/g, ' ').trim();
 
   const matchedNodeGroups = getMatchedNodeGroups(originalName);
 
