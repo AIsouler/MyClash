@@ -51,7 +51,7 @@ proxies:
 # --- 基础全局配置 ---
 
 mixed-port: 7890
-allow-lan: true
+allow-lan: false
 ipv6: true
 mode: rule
 log-level: info

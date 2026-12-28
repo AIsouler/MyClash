@@ -2470,7 +2470,7 @@ function main(config) {
   ];
 
   newConfig['mixed-port'] = 7890;
-  newConfig['allow-lan'] = true;
+  newConfig['allow-lan'] = false;
   newConfig['ipv6'] = true;
   newConfig['mode'] = 'rule';
   newConfig['log-level'] = 'info';
