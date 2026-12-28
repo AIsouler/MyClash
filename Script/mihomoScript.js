@@ -59,8 +59,8 @@ const ruleOptionsEnable = {
 
   // 以下为非分流策略配置
   极简国内外分流模式: false, // 是否启用极简国内外分流模式
-  生成地区自动选择组: true, // 是否为各节点策略组生成“名称-自动选择”组
-  隐藏地区手动选择组: false, // 是否隐藏各节点策略组的手动选择组及“直连”组
+  生成节点自动选择组: true, // 是否为各节点策略组生成“名称-自动选择”组
+  隐藏节点手动选择组: false, // 是否隐藏各节点策略组的手动选择组及“直连”组
   分流组添加所有节点: false, // 是否为各分流组添加全部节点（拒绝类分流组除外）
   过滤低倍率节点: false, // 是否过滤低倍率节点
   过滤高倍率节点: false, // 是否过滤高倍率节点
@@ -210,7 +210,7 @@ const nodeGroupDefinitions = [
     name: lowRateGroupName,
     type: 'rate',
     regex:
-      /^(?!.*(?:剩|期)).*(?:(?<![\d.])0(\.[0-5]|[*×✕✖⨯⨉x倍]))|(?:[*×✕✖⨯⨉x]0(?!\.))|^(?!.*(?:客户端|软件)).*下载|低倍|实验性|(?<![A-Za-z])free(?![A-Za-z])/i,
+      /^(?!.*(?:剩|期)).*(?:(?<![\d.])0(\.[0-5]|[*×✕✖⨯⨉x倍]))|(?:[*×✕✖⨯⨉x]0(?!\.))|低倍|实验性|(?<![A-Za-z])free(?![A-Za-z])/i,
     icon: `${iconBaseUrl}Available.svg`,
   },
   {
@@ -873,7 +873,11 @@ function normalizeProxyName(proxy) {
 
   const regionFlag = flag || matchedNodeGroups.find((nodeGroupDef) => nodeGroupDef.flag)?.flag;
 
-  const normalizedName = regionFlag ? `${regionFlag} ${nameWithoutFlag}` : nameWithoutFlag;
+  const normalizedName = regionFlag
+    ? nameWithoutFlag
+      ? `${regionFlag} ${nameWithoutFlag}`
+      : regionFlag
+    : nameWithoutFlag;
 
   if (normalizedName !== originalName) {
     nodeGroupMatchCache.set(normalizedName, matchedNodeGroups);
@@ -920,7 +924,7 @@ function getIpVersionPreference() {
 }
 
 /**
- * 过滤并标准化节点：剔除 direct/reject/rematch/dns 类型节点，按配置过滤低/高倍率节点与非地区信息节点，去重、修复 dialer-proxy 引用，空列表时抛错
+ * 过滤并标准化节点：剔除缺少有效 name 及 direct/reject/rematch/dns 类型节点，按配置过滤低/高倍率节点与非地区信息节点，去重、修复 dialer-proxy 引用，空列表时抛错
  *
  * @param {object} config 机场订阅原始配置（读取 proxies 列表）
  */
@@ -934,6 +938,8 @@ function filterAndNormalizeProxies(config) {
   const originalProxies = config.proxies || [];
 
   const filteredRawProxies = originalProxies.filter((proxy) => {
+    if (typeof proxy?.name !== 'string' || !proxy.name.trim()) return false;
+
     const type = String(proxy.type ?? '').toLowerCase();
     if (type === 'direct' || type === 'reject' || type === 'rematch' || type === 'dns') return false;
 
@@ -997,8 +1003,8 @@ function filterAndNormalizeProxies(config) {
  * @param {string[]} proxies 组内代理节点名称列表
  */
 function createNodeGroup(name, icon, proxies) {
-  const generateAutoSelectEnabled = ruleOptionsEnable.生成地区自动选择组;
-  const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;
+  const generateAutoSelectEnabled = ruleOptionsEnable.生成节点自动选择组;
+  const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏节点手动选择组;
 
   if (generateAutoSelectEnabled) {
     const urlTestName = `${name}-自动选择`;
@@ -1074,6 +1080,7 @@ function buildNodeGroups(filteredProxies, customProxies) {
  * 处理自定义节点：标准化名称、与已有节点重名时添加“自建-”前缀、内部去重，
  * 并构建自定义节点组（启用“链式代理”时名为“链式落地”，否则为“自建节点”）。
  * 自定义节点不参与订阅节点过滤，也不参与 hosts 改写及 DNS 域名处理。
+ * 未启用“链式代理”时移除自定义节点的 dialer-proxy 参数（启用时统一指向“链式中转”）。
  *
  * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表（用于重名判断）
  * @param {object[]} [customProxyList=customProxyConfigs] 自定义节点配置列表，默认取脚本顶部的静态配置
@@ -1096,13 +1103,19 @@ function buildCustomGroup(filteredProxies, customProxyList = customProxyConfigs)
     const normalized = normalizeProxyName(proxy);
     let name = normalized.name;
     while (usedNames.has(name)) {
-      name = normalizeProxyName({ name: `${customPrefix}${name}` }).name.replace(`${customPrefix} `, customPrefix);
+      const flag = name.match(flagRegex)?.[0];
+      name = flag ? `${flag} ${customPrefix}${name.slice(flag.length).trim()}` : `${customPrefix}${name}`;
     }
     usedNames.add(name);
 
     let customProxy = name === normalized.name ? normalized : { ...normalized, name };
-    if (chainEnabled && customProxy['dialer-proxy'] !== dialerProxyName) {
-      customProxy = { ...customProxy, 'dialer-proxy': dialerProxyName };
+    if (chainEnabled) {
+      if (customProxy['dialer-proxy'] !== dialerProxyName) {
+        customProxy = { ...customProxy, 'dialer-proxy': dialerProxyName };
+      }
+    } else if ('dialer-proxy' in customProxy) {
+      customProxy = { ...customProxy };
+      delete customProxy['dialer-proxy'];
     }
     customProxies.push(customProxy);
   }
@@ -1214,7 +1227,7 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
 
   const selectNodeGroupNames = generatedNodeGroups.filter((g) => g.type === 'select').map((g) => g.name);
   const baseGroupNames = baseGroups.filter((g) => ruleOptionsEnable[g.name]).map((g) => g.name);
-  const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏地区手动选择组;
+  const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏节点手动选择组;
   const addAllNodesToServiceGroupsEnabled = ruleOptionsEnable.分流组添加所有节点;
 
   const functionalGroups = [];
@@ -1981,51 +1994,129 @@ function isIpAddress(server) {
 }
 
 /**
- * 简化节点域名策略：将域名至少三段、同后缀（末两段）且 DNS 相同的多个节点域名合并为一条 . 后缀规则
+ * 简化节点域名策略：按标签树把同后缀且 DNS 相同的多个节点域名压缩为一条 . 后缀规则。
+ * 规则：同后缀下 ≥2 个子域且 DNS 一致才合并；. 后缀只覆盖子域，后缀本身（apex）若为节点域名会单独保留精确条目；
+ * 两段后缀的末段为 2 字母 ccTLD 时不在该层合并（如不会把 a.foo.io 压成 .foo.io，也不会压成 .com.cn），
+ * 三级及以上后缀（如 foo.com.cn）正常合并；显式写出的 +. / . / * 规则原样保留且不会被同名 . 后缀覆盖
  *
  * @param {Object<string, string|string[]>} policy 域名到 DNS（单个或列表）的策略映射
  */
 function simplifyDomainPolicy(policy) {
-  const groups = new Map();
+  const result = {};
+  const patternKeys = new Set();
+  const root = { suffix: '', depth: 0, tld: '', leaf: null, children: new Map() };
 
   for (const [domain, dns] of Object.entries(policy)) {
-    const dnsKey = JSON.stringify(Array.isArray(dns) ? [...dns].sort() : dns);
-
     if (domain.startsWith('+.') || domain.startsWith('.') || domain.includes('*')) {
-      groups.set(`keep:${domain}`, [{ domain, dns, dnsKey }]);
+      patternKeys.add(domain);
+      result[domain] = dns;
       continue;
     }
 
-    const parts = domain.split('.');
+    const dnsKey = JSON.stringify(Array.isArray(dns) ? [...dns].sort() : dns);
+    const labels = domain.split('.');
+    let node = root;
 
-    if (parts.length < 3) {
-      groups.set(`keep:${domain}`, [{ domain, dns, dnsKey }]);
-      continue;
+    for (let i = labels.length - 1; i >= 0; i--) {
+      const label = labels[i];
+      let child = node.children.get(label);
+      if (!child) {
+        child = {
+          suffix: node.depth === 0 ? label : `${label}.${node.suffix}`,
+          depth: node.depth + 1,
+          tld: node.depth === 0 ? label : node.tld,
+          leaf: null,
+          children: new Map(),
+        };
+        node.children.set(label, child);
+      }
+      node = child;
     }
 
-    const suffix = parts.slice(-2).join('.');
-
-    if (!groups.has(suffix)) {
-      groups.set(suffix, []);
-    }
-
-    groups.get(suffix).push({ domain, dns, dnsKey });
+    node.leaf = { domain, dns, dnsKey };
   }
 
-  const result = {};
+  /**
+   * 统计子树内节点域名的数量及 DNS 是否一致
+   *
+   * @param {object} node 树节点
+   * @returns {{ count: number, key: string|null, dns: string|string[]|undefined, mixed: boolean }} 子树汇总
+   */
+  const summarize = (node) => {
+    let count = 0;
+    let key = null;
+    let dns;
+    let mixed = false;
 
-  for (const [suffix, domains] of groups) {
-    const firstDnsKey = domains[0].dnsKey;
-    const sameDns = domains.every(({ dnsKey }) => dnsKey === firstDnsKey);
+    if (node.leaf) {
+      count = 1;
+      key = node.leaf.dnsKey;
+      dns = node.leaf.dns;
+    }
 
-    if (domains.length >= 2 && sameDns) {
-      result[`.${suffix}`] = domains[0].dns;
-    } else {
-      for (const { domain, dns } of domains) {
-        result[domain] = dns;
+    for (const child of node.children.values()) {
+      const summary = summarize(child);
+      if (summary.count === 0) continue;
+      if (count === 0) {
+        count = summary.count;
+        key = summary.key;
+        dns = summary.dns;
+        mixed = summary.mixed;
+      } else {
+        mixed = mixed || summary.mixed || key !== summary.key;
+        count += summary.count;
       }
     }
-  }
+
+    node.summary = { count, key, dns, mixed };
+    return node.summary;
+  };
+
+  /**
+   * 递归输出节点域名策略：满足条件时合并为 . 后缀规则，否则继续向下拆分
+   *
+   * @param {object} node 树节点
+   */
+  const emit = (node) => {
+    if (node.leaf) {
+      result[node.leaf.domain] = node.leaf.dns;
+    }
+
+    let count = 0;
+    let key = null;
+    let dns;
+    let mixed = false;
+
+    for (const child of node.children.values()) {
+      const summary = child.summary;
+      if (count === 0) {
+        count = summary.count;
+        key = summary.key;
+        dns = summary.dns;
+        mixed = summary.mixed;
+      } else {
+        mixed = mixed || summary.mixed || key !== summary.key;
+        count += summary.count;
+      }
+    }
+
+    const suffixKey = `.${node.suffix}`;
+    const canMerge =
+      count >= 2 &&
+      !mixed &&
+      (node.depth >= 3 || (node.depth === 2 && node.tld.length !== 2)) &&
+      !patternKeys.has(suffixKey);
+
+    if (canMerge) {
+      result[suffixKey] = dns;
+      return;
+    }
+
+    for (const child of node.children.values()) emit(child);
+  };
+
+  summarize(root);
+  for (const child of root.children.values()) emit(child);
 
   return result;
 }

@@ -30,7 +30,7 @@
 
 `concord` 版已移除所有自动选择（`url-test`）策略组，各节点手动选择组默认选中并嵌套 `地区-智能选择` 组（如 `香港-智能选择`，类型为 `smart`）：
 
-- 脚本：由 `ruleOptionsEnable.生成地区智能选择组` 开关控制（默认开启）；关闭后不生成任何 `-智能选择` 组，地区组直接以节点列表开头。
+- 脚本：由 `ruleOptionsEnable.生成节点智能选择组` 开关控制（默认开启）；关闭后不生成任何 `-智能选择` 组，地区组直接以节点列表开头。
 - 配置文件：使用 `group_common_smart` 锚点定义，各地区 / 低倍率 / 高倍率 / 家宽 / 其他节点组通过 `proxies` 指向对应的 `-智能选择` 组。
 - 参数：只写入了 Concord 支持的 `url`、`interval`、`timeout`、`max-failed-times`、`empty-fallback`、`tolerance`、`lazy`、`exclude-type` 等；mihomo 的模型参数（`uselightgbm`、`collectdata`、`sample-rate`、`prefer-asn` 等）Concord 不读取，只会记 `info`，写入没有意义。
 - 行为：结合探测延迟与真实流量的失败情况评分，比 `url-test` 更能避免“测速好但实际超时”；TCP 会为同一站点在一小时内沿用已选成员，失败或连续慢速时才会换节点。

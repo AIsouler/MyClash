@@ -50,16 +50,16 @@ pnpm install
 - `isIpAddress`：IP 地址严格校验（IPv4 每段 0-255 且不允许前导零；IPv6 支持压缩写法、方括号、zone id 与内嵌 IPv4；拒绝 `host:port`、域名等非 IP 字符串）
 - `isLoopbackHost`：回环地址识别（对齐 mihomo 的 `netip.ParseAddr + Unmap().IsLoopback()`：`127.0.0.0/8`、`::1`、IPv4 映射回环 `::ffff:127.0.0.0/104`（含压缩 / 展开 / 混合写法与 IPv6 zone），以及 `localhost`；不识别 `localhost.`、`*.localhost` 与非法 IPv4 格式）
 - `shouldFilterDns`：需过滤的 DNS 判定（`system`、常见公共 DNS、任意本地回环地址（端口 / `listen` 不匹配也过滤）、与 `listen` host/端口一致的本地监听地址；空值与私有 DNS 不过滤）
-- `simplifyDomainPolicy`：相同 DNS 的节点域名按后缀压缩为 `.` 规则（只覆盖子域，不吞掉后缀本身），不同 DNS 或不足三段时保留精确规则
+- `simplifyDomainPolicy`：按标签树自底向上压缩节点域名策略——同后缀下 ≥2 个子域且 DNS 一致才合并为 `.` 规则（只覆盖子域，不吞掉后缀本身，apex 若为节点域名单独保留精确条目）；两段后缀的末段为 2 字母 ccTLD 时不合并（如不会压成 `.foo.io`、`.com.cn`），三级及以上后缀（如 `foo.com.cn`）正常合并；DNS 不一致时保留精确规则；输入中的 `+.` / `.` / `*` 规则原样保留且不被同名合并结果覆盖
 - `getMatchedNodeGroups`：香港 / 日本 / 美国 / 新加坡 / 台湾以及低/高倍率匹配；家宽关键词匹配；名称夹零宽/不可见字符时倍率匹配仍生效
 - `toMatchableName`：剥离节点名中的零宽/不可见字符（含双向控制符、隐形运算符、隔离符、谚文填充符、BOM），保留 ZWJ/ZWNJ 与变体选择符；供正则匹配与节点名标准化使用，纯函数不改动原节点名
-- `normalizeProxyName`：剥离零宽/不可见字符、自动补国旗、折叠空格、无变化保持原名、仅含不可见字符时保留原名兜底
+- `normalizeProxyName`：剥离零宽/不可见字符、自动补国旗、折叠空格、无变化保持原名、仅含不可见字符时保留原名兜底、仅含国旗时不产生尾随空格
 - `fixDialerProxy`：引用目标不存在时移除引用、无引用字段时原样返回（引用改名/保留由集成测试覆盖）
-- `buildCustomGroup`：未配置自定义节点时不生成组、未重名保持原名、前缀后仍重名继续加前缀、链式代理启用但未配置节点时抛错
+- `buildCustomGroup`：未配置自定义节点时不生成组、未重名保持原名、前缀后仍重名继续加前缀、链式代理启用但未配置节点时抛错、未启用链式代理时移除自定义节点的 `dialer-proxy`
 
 ### 集成测试（main 覆写）
 
-- 节点过滤（direct/reject/rematch/dns/信息节点，Concord 版另过滤 tailscale）、标准化补国旗、dialer-proxy 修复
+- 节点过滤（缺少或空白 name、direct/reject/rematch/dns/信息节点，Concord 版另过滤 tailscale）、标准化补国旗、dialer-proxy 修复
 - 节点名含零宽字符（`invisibleCharsSubscription`）：匹配与输出前均剥离不可见字符，地区识别、信息节点过滤、倍率判断均不受影响，输出节点名不再含不可见字符（只额外补国旗），dialer-proxy 引用同步为剥离后的名字
 - GLOBAL 策略组聚合所有策略组
 - DNS 与 hosts（`default-nameserver` 与 `proxy-server-nameserver` 分别使用固定公共 DNS；私有 DNS 取自 `nameserver` 与 `proxy-server-nameserver` 的并集，剔除公共 DNS、本地回环地址与指向本地监听的地址后剥离 `#` 后缀；节点域名策略合并 `nameserver-policy` 与 `proxy-server-nameserver-policy`（同名键后者覆盖）；公共 DNS 过滤按 host 判定：IP 归一化后精确比对、域名只匹配 host 关键字，路径/查询串中的关键字不参与；指向本地监听的 DNS（判定规则见下）一并过滤）
@@ -73,13 +73,13 @@ pnpm install
   - `dns_test.yaml` 七组场景（`dnsHostsTestSubscriptions`）：case1 无本地回环仅私有 DNS；case2 本地回环 + hosts 映射（含映射到 IP）；case3 本地回环 + hosts 映射 + 私有 DNS；case4 policy 本地回环 + 私有策略；case5 psn 与 policy 双本地回环 + 私有 DNS；case6 节点域名策略部分本地回环 + 私有 DNS；case7 仅 hosts 映射
   - 分流组 DNS 策略：已启用分流组的域名规则集按 `rule-set:<规则集名>` 写入 `nameserver-policy`，值为 `foreignDns` 将代理后缀替换为对应分流组名（如 `'rule-set:google'` 对应 `['1.1.1.1#Google', 'https://dns.google/dns-query#Google']`），位置在 `rule-set:cn` 之前；遵循分流组开关，关闭该组或开启极简国内外分流模式时不写入，IP 规则集、包含直连节点的分流组与拒绝类分流组（AdBlock）不写入
 - 配置选项开关（过滤高倍率 / 隐藏手动组 / 低倍率节点 / 高倍率节点 / 家宽节点 / 分流组添加所有节点 / QUIC 屏蔽 / 关闭分流组；自动选择组开关仅 mihomo 版；地区开关缺省视为关闭；低倍率节点与高倍率节点开关相互独立）
-- 地区智能选择组（Concord 版）：默认嵌套进地区手动选择组并作为首位，校验 `smart` 参数与 Smart 图标；`生成地区智能选择组=false` 不生成，隐藏地区组时一并 `hidden`；Concord 版不再生成任何自动选择策略组
+- 地区智能选择组（Concord 版）：默认嵌套进地区手动选择组并作为首位，校验 `smart` 参数与 Smart 图标；`生成节点智能选择组=false` 不生成，隐藏地区组时一并 `hidden`；Concord 版不再生成任何自动选择策略组
 - 智能选择基础组（Concord 版）：正常模式下生成隐藏的“智能选择”（`smart`）基础组，包含全部节点并进入默认代理与分流组；`智能选择=false` 时不生成，极简模式同样受该开关控制
 - 极简国内外分流模式的智能选择组（Concord 版）：额外生成隐藏的“智能选择”（`smart`）组，包含全部节点，并嵌套进“默认代理”与 GLOBAL；关闭智能选择时不再生成
 - 家宽节点：生成“家宽节点”组（含 Home 图标），地区家宽节点同时归地区组，无地区关键词的家宽节点入“其他节点”组；`家宽节点=false` 时不再生成该组，节点仍按地区 / 其他节点归类
 - 自定义节点：未配置时不生成自定义节点组；配置后生成自定义节点组（链式代理启用时名“链式落地”，否则“自建节点”）、重名加“自建-”前缀、不参与 hosts 改写与 DNS 域名处理、默认代理/GLOBAL/手动选择包含自定义节点
-- 链式代理：启用后自定义节点强制 `dialer-proxy` 指向“链式中转”组（覆盖已有值），该组仅含订阅节点且仅嵌套进 GLOBAL；未启用时自定义节点组名为“自建节点”、不生成“链式中转”组
-- 异常场景（空节点、仅 direct/reject/rematch/dns 类型、全部可过滤节点 → 抛错；Concord 版含仅 tailscale 类型）
+- 链式代理：启用后自定义节点强制 `dialer-proxy` 指向“链式中转”组（覆盖已有值），该组仅含订阅节点且仅嵌套进 GLOBAL；未启用时自定义节点组名为“自建节点”、移除自定义节点自带的 `dialer-proxy`、不生成“链式中转”组
+- 异常场景（空节点、仅 direct/reject/rematch/dns 类型、全部可过滤节点、全部节点缺少 name → 抛错；缺少或空白 name 的节点会被直接过滤；Concord 版含仅 tailscale 类型）
 - 输出结构不变量：
   - 静态配置契约：`serviceConfigs` / 节点组名称唯一且均有对应的布尔开关；`baseGroups` 均包含在 `serviceConfigs` 中；mihomo 版 `Compatible_With_Bettbox.policyGroupOptions` 与 `serviceConfigs` 名称及顺序一致
   - 输出引用完整性（默认 / 极简国内外分流 / 分流组添加所有节点+隐藏手动选择组 / 链式代理四种场景）：策略组成员可解析为节点、策略组或内置目标，`default-selected` 属于自身成员；规则目标与 `RULE-SET` 引用的规则集存在；DNS `fake-ip-filter` / `nameserver-policy` 的 `rule-set:` 与 `#策略组` 引用有效；rule-provider 的 `url` / `path` / `behavior` 合规，mihomo 版 `path-in-bundle` 与 behavior 前缀一致，concord 版不带 `path-in-bundle`

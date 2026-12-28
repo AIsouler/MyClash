@@ -76,6 +76,11 @@ function runUnitTests(h, api) {
     h.assert(!matched('美国 01').includes('家宽节点'));
     h.assert(!matched('🇸🇬 新加坡 06').includes('家宽节点'));
   });
+  h.test('“下载”不再作为低倍率关键词', () => {
+    h.assert(!matched('游戏下载 3x').includes('低倍率节点'), '下载 3x 不应判为低倍率');
+    h.assert(matched('游戏下载 3x').includes('高倍率节点'), '下载 3x 仍应判为高倍率');
+    h.assert(!matched('游戏下载').includes('低倍率节点'), '仅含下载不应判为低倍率');
+  });
 
   h.section('单元测试 · toMatchableName（零宽/不可见字符剥离）');
   h.test('剥离零宽/不可见字符', () => h.assertEqual(api.toMatchableName('H\u200BK\u200B \u200B0\u200B1'), 'HK 01'));
@@ -108,6 +113,10 @@ function runUnitTests(h, api) {
   h.test('仅含零宽/不可见字符时保留原名兜底', () =>
     h.assertEqual(api.normalizeProxyName({ name: '\u200B\uFEFF' }).name, '\u200B\uFEFF'),
   );
+  h.test('仅含国旗 → 只保留国旗，不留尾随空格', () => {
+    h.assertEqual(api.normalizeProxyName({ name: '🇭🇰' }).name, '🇭🇰');
+    h.assertEqual(api.normalizeProxyName({ name: '🇭🇰  ' }).name, '🇭🇰');
+  });
 
   h.section('单元测试 · buildCustomGroup（自定义节点组）');
   const mkCustomProxy = (name) => ({
@@ -142,6 +151,19 @@ function runUnitTests(h, api) {
       h.assertThrows(() => api.buildCustomGroup([], []), /启用失败，请在脚本中添加自定义节点后尝试/),
     ),
   );
+  h.test('未启用链式代理：移除自定义节点的 dialer-proxy 参数', () => {
+    const r = api.buildCustomGroup(
+      [mkCustomProxy('🇭🇰 香港 01')],
+      [
+        { ...mkCustomProxy('自建-落地'), 'dialer-proxy': '香港 01' },
+        { ...mkCustomProxy('自建-备用'), 'dialer-proxy': '不存在的目标' },
+        mkCustomProxy('自建-无引用'),
+      ],
+    );
+    h.assert(!('dialer-proxy' in r.customProxies[0]), '应移除 dialer-proxy');
+    h.assert(!('dialer-proxy' in r.customProxies[1]), '应移除无法解析的 dialer-proxy');
+    h.assert(!('dialer-proxy' in r.customProxies[2]), '原本无 dialer-proxy 不受影响');
+  });
 
   h.section('单元测试 · fixDialerProxy（dialer-proxy 引用修复）');
   const renameMap = new Map([['旧名', '新名']]);
@@ -383,6 +405,102 @@ function runUnitTests(h, api) {
         'example.com': 'https://dns.example/dns-query',
       }),
       { 'example.com': 'https://dns.example/dns-query' },
+    ),
+  );
+  h.test('多级后缀（com.cn / co.jp）同 DNS 子域 → 按层级合并，不吞掉自身与其他注册域', () => {
+    const dns = 'https://dns.example/dns-query';
+    h.assertDeep(
+      api.simplifyDomainPolicy({
+        'foo.com.cn': dns,
+        'a.foo.com.cn': dns,
+        'b.foo.com.cn': dns,
+        'c.bar.com.cn': dns,
+        'x.foo.co.jp': dns,
+        'y.foo.co.jp': dns,
+      }),
+      {
+        'foo.com.cn': dns,
+        '.foo.com.cn': dns,
+        'c.bar.com.cn': dns,
+        '.foo.co.jp': dns,
+      },
+    );
+  });
+  h.test('2 字母 ccTLD 的两段后缀（foo.io）不自动合并 → 保留精确规则', () =>
+    h.assertDeep(
+      api.simplifyDomainPolicy({
+        'a.foo.io': 'https://dns.example/dns-query',
+        'b.foo.io': 'https://dns.example/dns-query',
+      }),
+      {
+        'a.foo.io': 'https://dns.example/dns-query',
+        'b.foo.io': 'https://dns.example/dns-query',
+      },
+    ),
+  );
+  h.test('同一公共后缀下的不同注册域（foo.com.cn / bar.com.cn）不合并', () =>
+    h.assertDeep(
+      api.simplifyDomainPolicy({
+        'a.foo.com.cn': 'https://dns.example/dns-query',
+        'b.bar.com.cn': 'https://dns.example/dns-query',
+      }),
+      {
+        'a.foo.com.cn': 'https://dns.example/dns-query',
+        'b.bar.com.cn': 'https://dns.example/dns-query',
+      },
+    ),
+  );
+  h.test('同后缀下 DNS 不一致 → 不合并，保留精确规则', () =>
+    h.assertDeep(
+      api.simplifyDomainPolicy({
+        'a.foo.com.cn': 'https://dns-a.example/dns-query',
+        'b.foo.com.cn': 'https://dns-a.example/dns-query',
+        'c.foo.com.cn': 'https://dns-b.example/dns-query',
+      }),
+      {
+        'a.foo.com.cn': 'https://dns-a.example/dns-query',
+        'b.foo.com.cn': 'https://dns-a.example/dns-query',
+        'c.foo.com.cn': 'https://dns-b.example/dns-query',
+      },
+    ),
+  );
+  h.test('输入中的 . 规则原样保留，不被合并结果覆盖', () =>
+    h.assertDeep(
+      api.simplifyDomainPolicy({
+        '.example.com': 'https://policy.example/dns-query',
+        'a.example.com': 'https://dns.example/dns-query',
+        'b.example.com': 'https://dns.example/dns-query',
+      }),
+      {
+        '.example.com': 'https://policy.example/dns-query',
+        'a.example.com': 'https://dns.example/dns-query',
+        'b.example.com': 'https://dns.example/dns-query',
+      },
+    ),
+  );
+  h.test('输入中的 +. / * 规则原样保留', () =>
+    h.assertDeep(
+      api.simplifyDomainPolicy({
+        '+.example.com': 'https://plus.example/dns-query',
+        '*.example.org': 'https://star.example/dns-query',
+      }),
+      {
+        '+.example.com': 'https://plus.example/dns-query',
+        '*.example.org': 'https://star.example/dns-query',
+      },
+    ),
+  );
+  h.test('后缀本身与子域 DNS 不同 → apex 精确保留，子域仍可合并', () =>
+    h.assertDeep(
+      api.simplifyDomainPolicy({
+        'example.com': 'https://apex.example/dns-query',
+        'a.example.com': 'https://sub.example/dns-query',
+        'b.example.com': 'https://sub.example/dns-query',
+      }),
+      {
+        'example.com': 'https://apex.example/dns-query',
+        '.example.com': 'https://sub.example/dns-query',
+      },
     ),
   );
 }
