@@ -189,6 +189,18 @@ function runUnitTests(h, api) {
       h.assertEqual(out.name, 'x');
     }
   });
+  h.test('目标首尾带空白 → 按 trim 后解析并写回解析结果', () => {
+    h.assertEqual(api.fixDialerProxy({ name: 'x', 'dialer-proxy': ' 旧名 ' }, ...fixArgs)['dialer-proxy'], '新名');
+    h.assertEqual(api.fixDialerProxy({ name: 'x', 'dialer-proxy': ' 存活名 ' }, ...fixArgs)['dialer-proxy'], '存活名');
+  });
+  h.test('引用自身 → 移除引用', () => {
+    h.assert(!('dialer-proxy' in api.fixDialerProxy({ name: '新名', 'dialer-proxy': '新名' }, ...fixArgs)));
+    h.assert(!('dialer-proxy' in api.fixDialerProxy({ name: '新名', 'dialer-proxy': ' 新名 ' }, ...fixArgs)));
+  });
+  h.test('引用经改名后指向自身 → 移除引用', () => {
+    const out = api.fixDialerProxy({ name: '新名', 'dialer-proxy': '旧名' }, ...fixArgs);
+    h.assert(!('dialer-proxy' in out), '改名后自引用应被移除');
+  });
 
   h.section('单元测试 · applyHostsToProxies（hosts 映射改写节点 server）');
   // 与 buildDnsAndHostsConfig 调用方式一致

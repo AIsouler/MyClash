@@ -822,23 +822,25 @@ function normalizeProxyName(proxy) {
 }
 
 /**
- * 修复 dialer-proxy 引用：目标被重命名则更新，为空、被移除或不存在则删除引用
+ * 修复 dialer-proxy 引用：目标被重命名则更新，为空、被移除、不存在或指向自身则删除引用
  *
  * @param {object} proxy 代理节点配置对象
  * @param {Map<string, string>} renameMap 旧名称到标准化后新名称的映射
  * @param {Set<string>} normalizedProxyNames 标准化后仍保留的节点名称集合
  */
 function fixDialerProxy(proxy, renameMap, normalizedProxyNames) {
-  const target = proxy['dialer-proxy'];
-  if (target === undefined) return proxy;
+  const rawTarget = proxy['dialer-proxy'];
+  if (rawTarget === undefined) return proxy;
 
-  if (typeof target === 'string' && target.trim().length > 0) {
-    if (renameMap.has(target)) {
-      return { ...proxy, 'dialer-proxy': renameMap.get(target) };
-    }
-
-    if (normalizedProxyNames.has(target)) {
-      return proxy;
+  if (typeof rawTarget === 'string') {
+    const target = rawTarget.trim();
+    if (target.length > 0) {
+      const mapped = renameMap.get(target) ?? renameMap.get(rawTarget);
+      const resolved = mapped ?? target;
+      if ((mapped !== undefined || normalizedProxyNames.has(target)) && resolved !== proxy.name) {
+        if (mapped === undefined && target === rawTarget) return proxy;
+        return { ...proxy, 'dialer-proxy': resolved };
+      }
     }
   }
 
@@ -861,7 +863,7 @@ function getIpVersionPreference() {
 }
 
 /**
- * 过滤并标准化节点：剔除缺少有效 name 及 direct/reject/rematch/dns 类型节点，按配置过滤低/高倍率节点与非地区信息节点，去重、修复 dialer-proxy 引用，空列表时抛错
+ * 过滤并标准化节点：剔除缺少有效 name 及 direct/reject/rematch/tailscale/dns 类型节点，按配置过滤低/高倍率节点与非地区信息节点，去重、修复 dialer-proxy 引用，空列表时抛错
  *
  * @param {object} config 机场订阅原始配置（读取 proxies 列表）
  */
@@ -2386,6 +2388,30 @@ function buildDnsAndHostsConfig(config, filteredProxies, ruleSetDnsPolicy) {
   return { dns, hosts, proxies: mappedProxies };
 }
 
+/**
+ * 校验节点与策略组名称唯一性：重名或与内置目标同名会导致内核拒绝配置或引用歧义
+ *
+ * @param {object[]} proxies 最终输出的代理节点列表
+ * @param {object[]} proxyGroups 最终输出的策略组列表
+ */
+function validateUniqueNames(proxies, proxyGroups) {
+  const usedNames = new Set(['DIRECT', 'REJECT', 'REJECT-DROP', 'PASS']);
+  const conflicts = new Set();
+
+  for (const { name } of proxies) {
+    if (usedNames.has(name)) conflicts.add(name);
+    else usedNames.add(name);
+  }
+  for (const { name } of proxyGroups) {
+    if (usedNames.has(name)) conflicts.add(name);
+    else usedNames.add(name);
+  }
+
+  if (conflicts.size > 0) {
+    throw new Error(`节点或策略组名称冲突：${[...conflicts].join('、')}，请修改订阅节点或自定义节点名称`);
+  }
+}
+
 // --- 主入口 ---
 
 /**
@@ -2468,8 +2494,8 @@ function main(config) {
     'dns-hijack': ['any:53', 'tcp://any:53'],
   };
 
-  newConfig['proxies'] = [...mappedProxies, ...customProxies, ...directProxies];
-  newConfig['proxy-groups'] = [
+  const proxies = [...mappedProxies, ...customProxies, ...directProxies];
+  const proxyGroups = [
     globalGroup,
     ...functionalGroups,
     ...(customNodeGroup ? [customNodeGroup] : []),
@@ -2477,6 +2503,10 @@ function main(config) {
     directGroup,
     ...generatedNodeGroups,
   ];
+  validateUniqueNames(proxies, proxyGroups);
+
+  newConfig['proxies'] = proxies;
+  newConfig['proxy-groups'] = proxyGroups;
   newConfig['rule-providers'] = finalRuleProviders;
 
   return newConfig;
