@@ -151,6 +151,15 @@ function runUnitTests(h, api) {
       h.assertThrows(() => api.buildCustomGroup([], []), /启用失败，请在脚本中添加自定义节点后尝试/),
     ),
   );
+  h.test('自定义节点缺少有效 name → 抛出明确错误', () => {
+    for (const invalid of [{}, { name: '' }, { name: '   ' }, { name: 123 }]) {
+      h.assertThrows(() => api.buildCustomGroup([], [invalid]), /自定义节点配置无效：第 1 个节点缺少有效的 name/);
+    }
+    h.assertThrows(
+      () => api.buildCustomGroup([], [mkCustomProxy('自建-正常'), { name: '' }]),
+      /自定义节点配置无效：第 2 个节点缺少有效的 name/,
+    );
+  });
   h.test('未启用链式代理：移除自定义节点的 dialer-proxy 参数', () => {
     const r = api.buildCustomGroup(
       [mkCustomProxy('🇭🇰 香港 01')],
@@ -173,6 +182,13 @@ function runUnitTests(h, api) {
     h.assert(!('dialer-proxy' in api.fixDialerProxy({ 'dialer-proxy': '从未存在' }, ...fixArgs))),
   );
   h.test('无引用字段 → 原样返回', () => h.assertEqual(api.fixDialerProxy({ name: 'x' }, ...fixArgs).name, 'x'));
+  h.test('引用为空值或空白 → 移除引用并保留其他字段', () => {
+    for (const value of ['', '   ', null, 123]) {
+      const out = api.fixDialerProxy({ name: 'x', 'dialer-proxy': value }, ...fixArgs);
+      h.assert(!('dialer-proxy' in out), `dialer-proxy=${JSON.stringify(value)} 应被移除`);
+      h.assertEqual(out.name, 'x');
+    }
+  });
 
   h.section('单元测试 · applyHostsToProxies（hosts 映射改写节点 server）');
   // 与 buildDnsAndHostsConfig 调用方式一致
