@@ -1505,7 +1505,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     h.assert(groupByName(out['proxy-groups'], '默认代理').proxies.includes('自建节点'), '默认代理应含自建节点组');
     h.assert(groupByName(out['proxy-groups'], 'GLOBAL').proxies.includes('自建节点'), 'GLOBAL 应含自建节点组');
 
-    // 手动选择（includeAll 基础组）应含自定义节点
+    // 手动选择（基础组）应含自定义节点
     h.assert(
       groupByName(out['proxy-groups'], '手动选择').proxies.includes('🇭🇰 自建-香港 01 | 中转'),
       '手动选择应含自定义节点',
@@ -1650,29 +1650,40 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assertEqual(typeof value, 'boolean', `ruleOptionsEnable.${name} 应为布尔值`);
     }
 
-    const serviceNames = api.serviceConfigs.map((svc) => svc.name);
-    h.assertEqual(new Set(serviceNames).size, serviceNames.length, 'serviceConfigs 名称不应重复');
-    for (const svc of api.serviceConfigs) {
-      h.assertEqual(typeof api.ruleOptionsEnable[svc.name], 'boolean', `serviceConfigs「${svc.name}」缺少布尔开关`);
-    }
-    for (const nodeGroupDef of api.nodeGroupDefinitions) {
+    const functionalNames = api.functionalGroupConfigs.map((svc) => svc.name);
+    h.assertEqual(new Set(functionalNames).size, functionalNames.length, 'functionalGroupConfigs 名称不应重复');
+    for (const svc of api.functionalGroupConfigs) {
       h.assertEqual(
-        typeof api.ruleOptionsEnable[nodeGroupDef.name],
+        typeof api.ruleOptionsEnable[svc.name],
         'boolean',
-        `nodeGroupDefinitions「${nodeGroupDef.name}」缺少布尔开关`,
+        `functionalGroupConfigs「${svc.name}」缺少布尔开关`,
       );
     }
-    for (const baseGroup of api.baseGroups) {
-      h.assert(serviceNames.includes(baseGroup.name), `基础策略组「${baseGroup.name}」应包含在 serviceConfigs 中`);
+    for (const nodeGroup of api.nodeGroupConfigs) {
+      h.assertEqual(
+        typeof api.ruleOptionsEnable[nodeGroup.name],
+        'boolean',
+        `nodeGroupConfigs「${nodeGroup.name}」缺少布尔开关`,
+      );
     }
+    const baseNames = api.baseGroups.map((group) => group.name);
+    const nodeGroupNames = api.nodeGroupConfigs.map((group) => group.name);
+    const expectedServiceNames = [...baseNames, ...functionalNames, ...nodeGroupNames];
 
     if (api.Compatible_With_Bettbox) {
       h.assertEqual(api.Compatible_With_Bettbox.ruleOptionsEnable, true, 'Bettbox 契约应声明 ruleOptionsEnable');
       h.assertDeep(
+        api.serviceConfigs.map((svc) => svc.name),
+        expectedServiceNames,
+        'serviceConfigs 应按基础组、分流组、节点组顺序聚合',
+      );
+      h.assertDeep(
         api.Compatible_With_Bettbox.policyGroupOptions,
-        serviceNames,
+        expectedServiceNames,
         'policyGroupOptions 应与 serviceConfigs 名称及顺序一致',
       );
+    } else {
+      h.assertEqual(api.serviceConfigs, null, 'concord 版不应定义 serviceConfigs');
     }
   });
 

@@ -29,9 +29,11 @@ const EXPORT_SUFFIX = `
   fixDialerProxy,
   buildCustomGroup,
   ruleOptionsEnable,
-  serviceConfigs,
   baseGroups,
-  nodeGroupDefinitions,
+  functionalGroupConfigs,
+  nodeGroupConfigs,
+  // concord 版不再定义 serviceConfigs（仅 mihomo 版用于 Bettbox 图形化界面聚合）
+  serviceConfigs: typeof serviceConfigs === 'undefined' ? null : serviceConfigs,
   // concord 版已移除 Bettbox 适配；缺失时导出 null，避免整份脚本加载失败
   Compatible_With_Bettbox: typeof Compatible_With_Bettbox === 'undefined' ? null : Compatible_With_Bettbox
 };`;
