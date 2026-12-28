@@ -58,8 +58,8 @@ function runUnitTests(h, api) {
     h.assert(n.includes('香港'));
   });
   h.test('无地区关键词 → 空结果', () => h.assertEqual(matched('随便测试名称').length, 0));
-  h.test('夹零宽字符不影响倍率匹配', () => {
-    const n = matched('\u200B日本\u200B 0.3\u200Bx 流量');
+  h.test('夹零宽字符剥离后不影响倍率匹配', () => {
+    const n = matched(api.toMatchableName('\u200B日本\u200B 0.3\u200Bx 流量'));
     h.assert(n.includes('低倍率节点'), '应识别为低倍率节点');
     h.assert(n.includes('日本'));
   });
@@ -230,6 +230,20 @@ function runUnitTests(h, api) {
     for (const value of ['#DIRECT', '#direct', '#直连', '#proxy', '  #DIRECT  ']) {
       h.assertEqual(api.stripDnsSuffix(value), '');
     }
+  });
+
+  h.section('单元测试 · toNonEmptyList / normalizeDnsList（字段清洗与 DNS 归一化）');
+  h.test('toNonEmptyList：统一为列表、剔除空白项并去除字符串首尾空白', () => {
+    h.assertDeep(api.toNonEmptyList('  a  '), ['a']);
+    h.assertDeep(api.toNonEmptyList(['  a  ', '   ', '', ' b ']), ['a', 'b']);
+    h.assertDeep(api.toNonEmptyList(undefined), []);
+  });
+  h.test('normalizeDnsList：去除首尾空白、剥离 # 后缀并剔除空项', () => {
+    h.assertDeep(api.normalizeDnsList(['  1.1.1.1  ', '  https://dns.example.com/dns-query  ', '  #DIRECT  ']), [
+      '1.1.1.1',
+      'https://dns.example.com/dns-query',
+    ]);
+    h.assertDeep(api.normalizeDnsList('  223.5.5.5  '), ['223.5.5.5']);
   });
 
   h.section('单元测试 · isIpAddress（IP 地址严格校验）');

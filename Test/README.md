@@ -47,11 +47,13 @@ pnpm install
 - `matchDomainPattern`：精确 / `+.` / `.` / `*.` / 中间通配符、大小写
 - `applyHostsToProxies`：hosts 映射改写节点 server（精确/通配/数组取值/优先级/链式映射，回环映射防御性终止）
 - `stripDnsSuffix`：`#` 策略组后缀处理（后缀含 direct/直连 时规范化为 `#DIRECT`，否则剥离；前缀为空时返回空串）
+- `toNonEmptyList`：列表字段清洗（单值/数组统一为列表、剔除空白项、字符串项去除首尾空白）
+- `normalizeDnsList`：DNS 字段归一化（经 `toNonEmptyList` 去空白，剥离 `#` 策略组后缀并剔除空项）
 - `isIpAddress`：IP 地址严格校验（IPv4 每段 0-255 且不允许前导零；IPv6 支持压缩写法、方括号、zone id 与内嵌 IPv4；拒绝 `host:port`、域名等非 IP 字符串）
 - `isLoopbackHost`：回环地址识别（对齐 mihomo 的 `netip.ParseAddr + Unmap().IsLoopback()`：`127.0.0.0/8`、`::1`、IPv4 映射回环 `::ffff:127.0.0.0/104`（含压缩 / 展开 / 混合写法与 IPv6 zone），以及 `localhost`；不识别 `localhost.`、`*.localhost` 与非法 IPv4 格式）
 - `shouldFilterDns`：需过滤的 DNS 判定（`system`、常见公共 DNS、任意本地回环地址（端口 / `listen` 不匹配也过滤）、与 `listen` host/端口一致的本地监听地址；空值与私有 DNS 不过滤）
 - `simplifyDomainPolicy`：按标签树自底向上压缩节点域名策略——同后缀下 ≥2 个子域且 DNS 一致才合并为 `.` 规则（只覆盖子域，不吞掉后缀本身，apex 若为节点域名单独保留精确条目）；两段后缀的末段为 2 字母 ccTLD 时不合并（如不会压成 `.foo.io`、`.com.cn`），三级及以上后缀（如 `foo.com.cn`）正常合并；DNS 不一致时保留精确规则；输入中的 `+.` / `.` / `*` 规则原样保留且不被同名合并结果覆盖
-- `getMatchedNodeGroups`：香港 / 日本 / 美国 / 新加坡 / 台湾以及低/高倍率匹配；家宽关键词匹配；名称夹零宽/不可见字符时倍率匹配仍生效
+- `getMatchedNodeGroups`：香港 / 日本 / 美国 / 新加坡 / 台湾以及低/高倍率匹配；家宽关键词匹配（入参为已剥离零宽/不可见字符的名称，只做缓存查找与正则匹配）
 - `toMatchableName`：剥离节点名中的零宽/不可见字符（含双向控制符、隐形运算符、隔离符、谚文填充符、BOM），保留 ZWJ/ZWNJ 与变体选择符；供正则匹配与节点名标准化使用，纯函数不改动原节点名
 - `normalizeProxyName`：剥离零宽/不可见字符、自动补国旗、折叠空格、无变化保持原名、仅含不可见字符时保留原名兜底、仅含国旗时不产生尾随空格
 - `fixDialerProxy`：引用目标不存在时移除引用、无引用字段时原样返回（引用改名/保留由集成测试覆盖）
