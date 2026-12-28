@@ -56,12 +56,13 @@ pnpm install
 - `getMatchedNodeGroups`：香港 / 日本 / 美国 / 新加坡 / 台湾以及低/高倍率匹配；家宽关键词匹配（入参为已剥离零宽/不可见字符的名称，只做缓存查找与正则匹配）
 - `toMatchableName`：剥离节点名中的零宽/不可见字符（含双向控制符、隐形运算符、隔离符、谚文填充符、BOM），保留 ZWJ/ZWNJ 与变体选择符；供正则匹配与节点名标准化使用，纯函数不改动原节点名
 - `normalizeProxyName`：剥离零宽/不可见字符、自动补国旗、折叠空格、无变化保持原名、仅含不可见字符时保留原名兜底、仅含国旗时不产生尾随空格
-- `fixDialerProxy`：引用目标不存在、为空值或空白时移除引用、无引用字段时原样返回（引用改名/保留由集成测试覆盖）
+- `fixDialerProxy`：引用目标不存在、为空值或空白时移除引用、无引用字段时原样返回、目标 trim 后解析并写回、自引用/改名后指向自身时移除引用（引用改名/保留由集成测试覆盖）
 - `buildCustomGroup`：未配置自定义节点时不生成组、缺少有效 `name` 时抛出明确错误、未重名保持原名、前缀后仍重名继续加前缀、链式代理启用但未配置节点时抛错、未启用链式代理时移除自定义节点的 `dialer-proxy`
 
 ### 集成测试（main 覆写）
 
-- 节点过滤（缺少或空白 name、direct/reject/rematch/dns/信息节点，Concord 版另过滤 tailscale）、标准化补国旗、dialer-proxy 修复
+- 节点过滤（缺少或空白 name、direct/reject/rematch/dns/信息节点，Concord 版另过滤 tailscale）、标准化补国旗、dialer-proxy 修复（改名同步/存活保留/过滤移除/自引用移除/目标 trim）
+- 名称唯一性校验：节点与策略组（含自定义节点与 GLOBAL 等组名）、节点与内置目标（DIRECT 等）重名时抛出明确错误
 - 节点名含零宽字符（`invisibleCharsSubscription`）：匹配与输出前均剥离不可见字符，地区识别、信息节点过滤、倍率判断均不受影响，输出节点名不再含不可见字符（只额外补国旗），dialer-proxy 引用同步为剥离后的名字
 - GLOBAL 策略组聚合所有策略组
 - DNS 与 hosts（`default-nameserver` 与 `proxy-server-nameserver` 分别使用固定公共 DNS；私有 DNS 取自 `nameserver` 与 `proxy-server-nameserver` 的并集，剔除公共 DNS、本地回环地址与指向本地监听的地址后剥离 `#` 后缀；节点域名策略合并 `nameserver-policy` 与 `proxy-server-nameserver-policy`（同名键后者覆盖）；公共 DNS 过滤按 host 判定：IP 归一化后精确比对、域名只匹配 host 关键字，路径/查询串中的关键字不参与；指向本地监听的 DNS（判定规则见下）一并过滤）
@@ -79,11 +80,12 @@ pnpm install
 - 智能选择基础组（Concord 版）：正常模式下生成隐藏的“智能选择”（`smart`）基础组，包含全部节点并进入默认代理与分流组；`智能选择=false` 时不生成，极简模式同样受该开关控制
 - 极简国内外分流模式的智能选择组（Concord 版）：额外生成隐藏的“智能选择”（`smart`）组，包含全部节点，并嵌套进“默认代理”与 GLOBAL；关闭智能选择时不再生成
 - 家宽节点：生成“家宽节点”组（含 Home 图标），地区家宽节点同时归地区组，无地区关键词的家宽节点入“其他节点”组；`家宽节点=false` 时不再生成该组，节点仍按地区 / 其他节点归类
-- 自定义节点：未配置时不生成自定义节点组；配置后生成自定义节点组（链式代理启用时名“链式落地”，否则“自建节点”）、重名加“自建-”前缀、不参与 hosts 改写与 DNS 域名处理、默认代理/GLOBAL/手动选择包含自定义节点
+- 自定义节点：未配置时不生成自定义节点组；配置后生成自定义节点组（链式代理启用时名“链式落地”，否则“自建节点”）、重名加“自建-”前缀、与策略组/内置目标同名时抛错、不参与 hosts 改写与 DNS 域名处理、默认代理/GLOBAL/手动选择包含自定义节点
+- 默认全局配置：`allow-lan=false` 关闭局域网共享
 - 链式代理：启用后自定义节点强制 `dialer-proxy` 指向“链式中转”组（覆盖已有值），该组仅含订阅节点且仅嵌套进 GLOBAL；未启用时自定义节点组名为“自建节点”、移除自定义节点自带的 `dialer-proxy`、不生成“链式中转”组
 - 异常场景（空节点、仅 direct/reject/rematch/dns 类型、全部可过滤节点、全部节点缺少 name → 抛错；缺少或空白 name 的节点会被直接过滤；Concord 版含仅 tailscale 类型）
 - 输出结构不变量：
-  - 静态配置契约：`serviceConfigs` / 节点组名称唯一且均有对应的布尔开关；`baseGroups` 均包含在 `serviceConfigs` 中；mihomo 版 `Compatible_With_Bettbox.policyGroupOptions` 与 `serviceConfigs` 名称及顺序一致
+  - 静态配置契约：`functionalGroupConfigs` / 节点组名称唯一且均有对应的布尔开关；`baseGroups` 与 `functionalGroupConfigs` 为独立定义；mihomo 版 `serviceConfigs` 按「基础组 + 分流组 + 节点组」顺序聚合，`Compatible_With_Bettbox.policyGroupOptions` 与 `serviceConfigs` 名称及顺序一致；concord 版不定义 `serviceConfigs`
   - 输出引用完整性（默认 / 极简国内外分流 / 分流组添加所有节点+隐藏手动选择组 / 链式代理四种场景）：策略组成员可解析为节点、策略组或内置目标，`default-selected` 属于自身成员；规则目标与 `RULE-SET` 引用的规则集存在；DNS `fake-ip-filter` / `nameserver-policy` 的 `rule-set:` 与 `#策略组` 引用有效；rule-provider 的 `url` / `path` / `behavior` 合规，mihomo 版 `path-in-bundle` 与 behavior 前缀一致，concord 版不带 `path-in-bundle`
 
 ## 文件结构
@@ -95,7 +97,7 @@ Test/
 ├── README.md
 ├── dns_test.yaml           # DNS 与 hosts 覆写测试场景（七组）
 ├── lib/
-│   ├── loader.js           # vm 沙箱加载脚本并暴露 main / 内部函数 / ruleOptionsEnable 及配置契约字段（serviceConfigs、baseGroups、nodeGroupDefinitions 等）
+│   ├── loader.js           # vm 沙箱加载脚本并暴露 main / 内部函数 / ruleOptionsEnable 及配置契约字段（baseGroups、functionalGroupConfigs、nodeGroupConfigs、mihomo 版 serviceConfigs 等）
 │   ├── harness.js          # 轻量断言与 ✓/✗ 输出、汇总
 │   ├── options.js          # ruleOptionsEnable 临时覆写与恢复（单元/集成共用）
 │   ├── fixtures.js         # 模拟订阅配置（典型/精简/空/全部可过滤/hosts 映射/本地监听 policy/无后端映射/零宽字符/家宽/七组 DNS hosts 场景）

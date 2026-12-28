@@ -867,10 +867,11 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 
 2026-12-03 用户明确纠正，判「死代码」时**不能只做 JS 引用搜索**：`serviceConfigs` 是给 Bettbox 读的数据契约，部分字段只在图形化界面里被消费。
 
-- ⚠️ **策略组图标只认 `serviceConfigs` 里的 `icon` 字段**：只有在 `serviceConfigs`（含展开进来的 `nodeServiceConfigs` 节点策略组条目）里定义了 `icon`，Bettbox 的图形化界面才会显示该策略组的图标。`createNodeGroup` 用 `nodeGroupDefinitions` 的 `icon` 生成的组对象、以及 `nodeGroupDefinitions` 自身的 `icon`，都不负责 GUI 显示。因此 `nodeServiceConfigs` 里的 `icon` 字段即使没有 JS 代码读取，也**不是死代码，禁止删除**。
-- **页面层级由 `Compatible_With_Bettbox.policyGroupOptions` 决定**：该数组来自 `serviceConfigs.map((svc) => svc.name)`；`nodeServiceConfigs` 除地区组外还登记了低倍率 / 高倍率 / 家宽节点策略组（开关名直接用节点组名称：`低倍率节点` / `高倍率节点` / `家宽节点`），使这些开关与地区组一起显示在 Bettbox 的策略组页面，并紧随地区开关之后。只有列在其中的策略组会显示在**二级页面**；没有列进去的策略组一律显示在**三级页面**。新增/删除策略组时要同步考虑它应该出现在哪一层。
-- 对照（本次确属死代码、已删除）：`nodeServiceConfigs` 的 `baseOption` 无任何读取点——节点策略组由 `buildNodeGroups → createNodeGroup` 独立构建并直接使用 `selectBaseOption`，且这些条目会被 `serviceConfigs.filter((svc) => !svc.isNodeGroup)` 排除，到不了消费 `svc.baseOption` 的分流组循环。
-- **concord 版例外（2026-12-14，用户要求）**：`concordScript.js` / `concordScriptLite.js` 已移除 Bettbox 适配——不再声明 `Compatible_With_Bettbox` / `policyGroupOptions` / `nodeServiceConfigs`，`serviceConfigs` 只保留基础组与分流组，`buildFunctionalGroups` 中 `serviceGroupConfigs = serviceConfigs.filter((svc) => !svc.isNodeGroup)` 的过滤结果与原 `serviceConfigs` 相同；`ruleOptionsEnable` 及所有分支逻辑保持不变。本节第 1、2 条只约束 mihomo 版（`mihomoScriptLite.js` / `mihomoScript.js`），不要把上述字段加回 concord 版。
+- **配置拆分（2026-12-28，用户要求）**：分流组定义独立为 `functionalGroupConfigs`，`buildFunctionalGroups` 直接遍历它；`nodeServiceConfigs` 已移除，节点策略组直接复用 `nodeGroupConfigs`；mihomo 版 `serviceConfigs` 仅作聚合，定义为 `[...baseGroups, ...functionalGroupConfigs, ...nodeGroupConfigs]`，只服务于 Bettbox 图形化界面。concord 版只拆分（保留 `baseGroups` / `functionalGroupConfigs`），**不定义 `serviceConfigs`**。
+- ⚠️ **策略组图标只认 `serviceConfigs` 里的 `icon` 字段**：只有在 `serviceConfigs`（含展开进来的 `nodeGroupConfigs` 节点策略组条目）里定义了 `icon`，Bettbox 的图形化界面才会显示该策略组的图标。`createNodeGroup` 用 `nodeGroup.icon` 生成的组对象不影响 GUI 显示；节点策略组的 `icon` 来自 `nodeGroupConfigs`，即使没有 JS 代码读取，也**不是死代码，禁止删除**。
+- **页面层级由 `Compatible_With_Bettbox.policyGroupOptions` 决定**：该数组来自 `serviceConfigs.map((svc) => svc.name)`；`nodeGroupConfigs` 除地区组外还包含低倍率 / 高倍率 / 家宽节点策略组（开关名直接用节点组名称：`低倍率节点` / `高倍率节点` / `家宽节点`），使这些开关与地区组一起显示在 Bettbox 的策略组页面，并紧随地区开关之后。只有列在其中的策略组会显示在**二级页面**；没有列进去的策略组一律显示在**三级页面**。新增/删除策略组时要同步考虑它应该出现在哪一层。
+- 对照（确属死代码、已删除）：节点策略组条目此前通过 `nodeServiceConfigs` 包装以附加 `isNodeGroup`，但该字段只用于把基础组/分流组与节点组分离，现 `buildFunctionalGroups` 直接遍历 `functionalGroupConfigs`，`nodeGroupConfigs` 直接展开进 `serviceConfigs` 供 Bettbox GUI 读取即可。
+- **concord 版例外（2026-12-14，用户要求）**：`concordScript.js` / `concordScriptLite.js` 已移除 Bettbox 适配——不再声明 `Compatible_With_Bettbox` / `policyGroupOptions` / `serviceConfigs`，策略组定义只保留 `baseGroups` 与 `functionalGroupConfigs`（另有 `nodeGroupConfigs` 用于节点匹配），`buildFunctionalGroups` 直接遍历 `functionalGroupConfigs`；`ruleOptionsEnable` 及所有分支逻辑保持不变。本节第 1、2 条只约束 mihomo 版（`mihomoScriptLite.js` / `mihomoScript.js`），不要把上述字段加回 concord 版。
 
 ---
 
@@ -885,23 +886,23 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
   - 只存名称字符串的变量必须带 `Name(s)`：`otherProxyNames`、`proxyNamesByNodeGroup`、`customProxyNames`，不要叫 `otherProxies` 之类。
   - 不要用 `node` 表示一般代理条目（也避免与 Node.js 混淆）；`node` 只保留在「节点组」语境里。
 - **`NodeGroup`：节点策略组（地区/倍率/家宽/其他等由节点名匹配出的策略组概念）**
-  - 统一使用 `nodeGroup` / `NodeGroup` 限定：`createNodeGroup`、`buildNodeGroups`、`generatedNodeGroups`、`nodeGroupDefinitions`、`matchedNodeGroups`、`nodeGroupMatchCache`、`nodeGroupDef`、`customNodeGroup`、`selectNodeGroupNames`。
-  - 地区条目通过 `type: 'region'` 区分，`isRegionProxy` 等保留 `region`，它们确实只指国家/地区；节点策略组统一配置用 `nodeGroupDefinitions`、`nodeServiceConfigs`、`isNodeGroup`。
+  - 统一使用 `nodeGroup` / `NodeGroup` 限定：`createNodeGroup`、`buildNodeGroups`、`generatedNodeGroups`、`nodeGroupConfigs`、`matchedNodeGroups`、`nodeGroupMatchCache`、`customNodeGroup`、`selectNodeGroupNames`。
+  - 地区条目通过 `type: 'region'` 区分，`isRegionProxy` 等保留 `region`，它们确实只指国家/地区；节点策略组配置数组用 `nodeGroupConfigs`，遍历/回调中的单个条目临时变量简写为 `nodeGroup`。
 - **`functional`：分流功能组与分流规则（`buildFunctionalGroups` 的产物）**
-  - 统一使用 `functional` 关键字：`buildFunctionalGroups`、`functionalGroups`、`functionalRules`、`functionalIpRules`、`functionalGroupProxies`。
-  - 不要混用 `serviceGroups` / `serviceRules` 等新命名；`service` 仅保留在原有配置契约名 `serviceConfigs`（Bettbox GUI 读取的数据契约，禁止随意改名）与 `serviceGroupConfigs`（从 `serviceConfigs` 过滤出的分流组配置）中。
+  - 统一使用 `functional` 关键字：`buildFunctionalGroups`、`functionalGroupConfigs`、`functionalGroups`、`functionalRules`、`functionalIpRules`、`functionalGroupProxies`。
+  - 不要混用 `serviceGroups` / `serviceRules` 等新命名；`service` 仅保留在原有配置契约名 `serviceConfigs`（Bettbox GUI 读取的聚合数据契约，仅 mihomo 版定义，禁止随意改名）中，分流组定义数组使用 `functionalGroupConfigs`，不要再命名 `serviceGroupConfigs`。
   - 基础组 `baseGroups` / `baseGroupNames` 不是节点组，沿用原命名，不要改成 `baseNodeGroups`。
 - **`customNodeGroup`**
   - `buildCustomGroup` 返回 `{ customProxies, customProxyNames, customNodeGroup }`；自定义节点配置入参用 `customProxyList`，汇总信息入参用 `customInfo`。
 - **定义对象 vs 名称列表 vs 策略组对象**
-  - 定义对象：`...Definitions`、`nodeGroupDef`；
+  - 定义对象：配置数组用 `...Configs`（如 `functionalGroupConfigs`、`nodeGroupConfigs`），单个条目临时变量简写为 `nodeGroup`；
   - 名称数组：`...Names` / `...ByNodeGroup`（如 `proxyNamesByNodeGroup`、`selectNodeGroupNames`）；
   - 具体策略组对象：`...Group`（如 `globalGroup`、`directGroup`、`chainGroup`、`defaultGroup`、`autoSelectGroup`、`functionalGroups`）。
 
 ### 11.2 通用命名约定
 
 - 统一使用小驼峰命名法（lowerCamelCase）：变量、函数、参数、对象属性均以小写字母开头，缩写按普通单词处理（仅首字母大写，如 `commonDnsIps`、`privateDns`、`isIpv4`，不写 `DNS`、`IPv4`），不使用下划线、连续全大写或连字符。
-- 例外与 Bettbox 契约：`Compatible_With_Bettbox`（含 `Compatible_With_Bettbox.policyGroupOptions`）、`ruleOptionsEnable` 与 `serviceConfigs` 是 Bettbox 读取自定义配置的契约字段，名称及结构不能随意更改（禁止重命名、删除或改写结构；用户明确要求调整开关项时除外）；引号包裹的 mihomo 配置键名字符串（如 `'fake-ip-filter'`）不是 JS 标识符，不适用上述小驼峰命名约定。
+- 例外与 Bettbox 契约：`Compatible_With_Bettbox`（含 `Compatible_With_Bettbox.policyGroupOptions`）、`ruleOptionsEnable` 与 `serviceConfigs`（仅 mihomo 版）是 Bettbox 读取自定义配置的契约字段，名称及结构不能随意更改（禁止重命名、删除或改写结构；用户明确要求调整开关项时除外）；引号包裹的 mihomo 配置键名字符串（如 `'fake-ip-filter'`）不是 JS 标识符，不适用上述小驼峰命名约定。
 - 布尔量/判断函数用 `is` / `has` / `should` 前缀：`isIpAddress`、`isRegionProxy`、`isNodeGroupEnabled`、`shouldRewriteByProxyNameserver`、`shouldRewriteByHosts`、`shouldFilterDns`。
 - 构建/解析/查找函数用动词前缀：`build...`、`create...`、`collect...`、`get...`、`parse...`、`normalize...`、`apply...`。
 - 避免生僻自造缩写；如 `Psn` 改为完整 `ProxyNameserver`；`svc` 仅可作循环变量简写。
@@ -916,8 +917,8 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 
 ## 12. 函数注释规范（`Script/`、`Test/`）
 
-- **每个函数都必须在上方写简要的中文注释**：包括函数声明、类方法、具名箭头辅助函数；用标准 JSDoc（`/** ... */`）说明函数用途，无参函数也不能省略。
-- **每个参数都要在注释中注明**：使用标准 `@param {类型} 参数名 说明`，参数顺序与签名一致；可选参数或带默认值的参数写成 `@param {类型} [参数名=默认值] 说明`。
+- **顶层函数必须在上方写简要的中文注释**：包括顶层函数声明与类方法；用标准 JSDoc（`/** ... */`）说明函数用途，无参函数也不能省略。函数体内 / 局部作用域的小型具名箭头辅助函数（如 `isIpv4`、`firstOf`、`resolve`、`isNodeGroupEnabled` 等）名称已能自解释时可不写注释，逻辑较复杂时再补。
+- **顶层函数有参数时要在注释中注明每个参数**：使用标准 `@param {类型} 参数名 说明`，参数顺序与签名一致；可选参数或带默认值的参数写成 `@param {类型} [参数名=默认值] 说明`。
   ```js
   /**
    * 处理自定义节点：标准化名称、重名加“自建-”前缀并构建自定义节点组
