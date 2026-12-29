@@ -27,7 +27,7 @@
 | 统一化矢量（对外提供的就是这套） | `Icons/svg/<Name>.svg`                                                                                                                                                                                                       |
 | 命名                             | PascalCase、无下划线/连字符；png 与 svg **同名一一对应**（当前 43 对）                                                                                                                                                       |
 | 引用格式                         | `https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/<Name>.svg`；**JS 脚本里前缀已提为 `iconBaseUrl`**，写成 `` `${iconBaseUrl}<Name>.svg` ``；YAML 不支持变量，仍写全量                                         |
-| 引用位置                         | `Script/mihomoScript.js`（45）、`Script/mihomoScriptLite.js`（24）、`Config/mihomoConfig.yaml`（37）、`Config/mihomoConfigLite.yaml`（18）（共 124 处）                                                                      |
+| 引用位置                         | `Script/mihomoScript.js`（45）、`Script/mihomoScriptLite.js`（26）、`Config/mihomoConfig.yaml`（37）、`Config/mihomoConfigLite.yaml`（19）（共 127 处）                                                                      |
 | 规则集引用                       | 脚本里已提为 `const ruleSetBaseUrl`（`…/gh/appshubcc/bett-rules@meta/geo/`），写成 `` `${ruleSetBaseUrl}geosite/<name>.mrs` ``；`path-in-bundle` 是包内本地路径，与之无关；当前所有规则集都走这个前缀，无第三方全量 URL 例外 |
 | 回归测试                         | `pnpm test`（= `node Test/run-tests.js`，改过脚本必跑；含 Node 单元/集成测试与 QuickJS 实跑 `main()`）                                                                                                                     |
 
