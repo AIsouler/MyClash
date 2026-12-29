@@ -1117,9 +1117,9 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assert(smartNames.length > 0, '应生成 Smart 地区组');
       for (const smartName of smartNames) {
         const baseName = smartName.slice(0, -'-智能选择'.length);
-        const baseGroup = groupByName(groups, baseName);
-        h.assert(baseGroup.proxies.includes(smartName), `${baseName} 应嵌套 ${smartName}`);
-        h.assertEqual(baseGroup.proxies[0], smartName, `${baseName} 应默认选中 ${smartName}`);
+        const group = groupByName(groups, baseName);
+        h.assert(group.proxies.includes(smartName), `${baseName} 应嵌套 ${smartName}`);
+        h.assertEqual(group.proxies[0], smartName, `${baseName} 应默认选中 ${smartName}`);
       }
     });
     h.test('生成节点智能选择组=false → 不生成 Smart 组且地区组不含 Smart', () =>
@@ -1651,23 +1651,23 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assertEqual(typeof value, 'boolean', `ruleOptionsEnable.${name} 应为布尔值`);
     }
 
-    const functionalNames = api.functionalGroupConfigs.map((svc) => svc.name);
+    const functionalNames = api.functionalGroupConfigs.map((group) => group.name);
     h.assertEqual(new Set(functionalNames).size, functionalNames.length, 'functionalGroupConfigs 名称不应重复');
-    for (const svc of api.functionalGroupConfigs) {
+    for (const group of api.functionalGroupConfigs) {
       h.assertEqual(
-        typeof api.ruleOptionsEnable[svc.name],
+        typeof api.ruleOptionsEnable[group.name],
         'boolean',
-        `functionalGroupConfigs「${svc.name}」缺少布尔开关`,
+        `functionalGroupConfigs「${group.name}」缺少布尔开关`,
       );
     }
-    for (const nodeGroup of api.nodeGroupConfigs) {
+    for (const group of api.nodeGroupConfigs) {
       h.assertEqual(
-        typeof api.ruleOptionsEnable[nodeGroup.name],
+        typeof api.ruleOptionsEnable[group.name],
         'boolean',
-        `nodeGroupConfigs「${nodeGroup.name}」缺少布尔开关`,
+        `nodeGroupConfigs「${group.name}」缺少布尔开关`,
       );
     }
-    const baseNames = api.baseGroups.map((group) => group.name);
+    const baseNames = api.baseGroupConfigs.map((group) => group.name);
     const nodeGroupNames = api.nodeGroupConfigs.map((group) => group.name);
     const expectedServiceNames = [...baseNames, ...functionalNames, ...nodeGroupNames];
 

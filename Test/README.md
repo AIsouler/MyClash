@@ -85,7 +85,7 @@ pnpm install
 - 链式代理：启用后自定义节点强制 `dialer-proxy` 指向“链式中转”组（覆盖已有值），该组仅含订阅节点且仅嵌套进 GLOBAL；未启用时自定义节点组名为“自建节点”、移除自定义节点自带的 `dialer-proxy`、不生成“链式中转”组
 - 异常场景（空节点、仅 direct/reject/rematch/dns 类型、全部可过滤节点、全部节点缺少 name → 抛错；缺少或空白 name 的节点会被直接过滤；Concord 版含仅 tailscale 类型）
 - 输出结构不变量：
-  - 静态配置契约：`functionalGroupConfigs` / 节点组名称唯一且均有对应的布尔开关；`baseGroups` 与 `functionalGroupConfigs` 为独立定义；mihomo 版 `serviceConfigs` 按「基础组 + 分流组 + 节点组」顺序聚合，`Compatible_With_Bettbox.policyGroupOptions` 与 `serviceConfigs` 名称及顺序一致；concord 版不定义 `serviceConfigs`
+  - 静态配置契约：`functionalGroupConfigs` / 节点组名称唯一且均有对应的布尔开关；`baseGroupConfigs` 与 `functionalGroupConfigs` 为独立定义；mihomo 版 `serviceConfigs` 按「基础组 + 分流组 + 节点组」顺序聚合，`Compatible_With_Bettbox.policyGroupOptions` 与 `serviceConfigs` 名称及顺序一致；concord 版不定义 `serviceConfigs`
   - 输出引用完整性（默认 / 极简国内外分流 / 分流组添加所有节点+隐藏手动选择组 / 链式代理四种场景）：策略组成员可解析为节点、策略组或内置目标，`default-selected` 属于自身成员；规则目标与 `RULE-SET` 引用的规则集存在；DNS `fake-ip-filter` / `nameserver-policy` 的 `rule-set:` 与 `#策略组` 引用有效；rule-provider 的 `url` / `path` / `behavior` 合规，mihomo 版 `path-in-bundle` 与 behavior 前缀一致，concord 版不带 `path-in-bundle`
 
 ## 文件结构
@@ -97,7 +97,7 @@ Test/
 ├── README.md
 ├── dns_test.yaml           # DNS 与 hosts 覆写测试场景（七组）
 ├── lib/
-│   ├── loader.js           # vm 沙箱加载脚本并暴露 main / 内部函数 / ruleOptionsEnable 及配置契约字段（baseGroups、functionalGroupConfigs、nodeGroupConfigs、mihomo 版 serviceConfigs 等）
+│   ├── loader.js           # vm 沙箱加载脚本并暴露 main / 内部函数 / ruleOptionsEnable 及配置契约字段（baseGroupConfigs、functionalGroupConfigs、nodeGroupConfigs、mihomo 版 serviceConfigs 等）
 │   ├── harness.js          # 轻量断言与 ✓/✗ 输出、汇总
 │   ├── options.js          # ruleOptionsEnable 临时覆写与恢复（单元/集成共用）
 │   ├── fixtures.js         # 模拟订阅配置（典型/精简/空/全部可过滤/hosts 映射/本地监听 policy/无后端映射/零宽字符/家宽/七组 DNS hosts 场景）
