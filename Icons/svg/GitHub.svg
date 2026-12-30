@@ -3,8 +3,8 @@
         <defs>
             <linearGradient id="github1" gradientUnits="userSpaceOnUse" x1="0" y1=".3" x2="0"
                 y2="23.7">
-                <stop offset="0" stop-color="#C345D3" />
-                <stop offset="100%" stop-color="#492C78" />
+                <stop offset="0" stop-color="#CB5ED9" />
+                <stop offset="100%" stop-color="#57348E" />
             </linearGradient>
         </defs>
         <path fill="url(#github1)"
