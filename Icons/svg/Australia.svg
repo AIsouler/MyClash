@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <g transform="translate(512 512) scale(7.1111111)">
+        <defs>
+            <linearGradient id="australia1" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#3B7FE4" />
+                <stop offset="100%" stop-color="#1A359E" />
+            </linearGradient>
+            <linearGradient id="australia2" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FCFCFC" />
+                <stop offset="100%" stop-color="#E5E5E5" />
+            </linearGradient>
+            <linearGradient id="australia3" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FF4040" />
+                <stop offset="100%" stop-color="#C00405" />
+            </linearGradient>
+            <clipPath id="AustraliaClip">
+                <path d="M-55.17 -51.39L55.17 -51.39C64.46 -51.39 72 -43.85 72 -34.56L72 34.56C72 43.85 64.46 51.39 55.17 51.39L-55.17 51.39C-64.46 51.39 -72 43.85 -72 34.56L-72 -34.56C-72 -43.85 -64.46 -51.39 -55.17 -51.39Z" />
+            </clipPath>
+        </defs>
+        <g clip-path="url(#AustraliaClip)">
+            <rect fill="url(#australia1)" x="-72" y="-51.39" width="144" height="102.78" />
+            <path fill="url(#australia2)" d="M-72 -51.39L-63 -51.39L0 -6.42L0 0L-9 0L-72 -44.97ZM-9 -51.39L0 -51.39L0 -44.97L-63 0L-72 0L-72 -6.42Z" />
+            <path fill="url(#australia3)" d="M-29.99 -25.7L0 -4.28L0 0L-36 -25.7ZM-36 -21.41L-65.99 0L-72 0L-36 -25.7ZM-72 -51.39L-36 -25.7L-42.01 -25.7L-72 -47.11ZM-6.01 -51.39L0 -51.39L-36 -25.7L-36 -29.98Z" />
+            <path fill="url(#australia2)" d="M-45 -51.39L-45 0L-27 0L-27 -51.39ZM-72 -34.26L-72 -17.13L0 -17.13L0 -34.26Z" />
+            <path fill="url(#australia3)" d="M-41.4 -51.39L-41.4 0L-30.6 0L-30.6 -51.39ZM-72 -30.83L-72 -20.56L0 -20.56L0 -30.83Z" />
+            <path fill="url(#australia2)" d="M-36 10.28L-32.87 19.53L-23.33 16.1L-28.98 24.17L-20.21 29.12L-30.38 29.98L-28.98 39.59L-36 32.55L-43.02 39.59L-41.62 29.96L-51.79 29.12L-43.02 24.17L-48.64 16.08L-39.13 19.51ZM36 24.71L37.35 28.76L41.54 27.26L39.06 30.79L42.89 32.93L38.45 33.32L39.08 37.51L36 34.47L32.92 37.54L33.55 33.34L29.09 32.98L32.92 30.81L30.44 27.28L34.63 28.78ZM11.2 -12.63L12.58 -8.59L16.76 -10.09L14.29 -6.57L18.11 -4.39L13.68 -4.03L14.29 0.17L11.21 -2.91L8.14 0.17L8.75 -4.03L4.32 -4.39L8.14 -6.57L5.67 -10.11L9.86 -8.61ZM36 -38.18L37.35 -34.15L41.54 -35.65L39.06 -32.12L42.89 -29.96L38.45 -29.59L39.08 -25.37L36 -28.48L32.92 -25.4L33.55 -29.61L29.09 -29.98L32.92 -32.12L30.44 -35.67L34.63 -34.17ZM58.05 -18.93L59.4 -14.88L63.56 -16.38L61.09 -12.85L64.94 -10.71L60.5 -10.32L61.11 -6.12L58.03 -9.19L54.97 -6.12L55.58 -10.32L51.12 -10.68L54.95 -12.85L52.49 -16.38L56.68 -14.88ZM45.9 0L47 2.53L49.84 2.72L47.66 4.48L48.33 7.11L45.92 5.67L43.49 7.11L44.17 4.48L41.99 2.72L44.84 2.51Z" />
+        </g>
+    </g>
+</svg>

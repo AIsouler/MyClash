@@ -1294,6 +1294,100 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       });
     });
   }
+  // 新增地区组与默认关闭分流组仅全量版脚本包含
+  if (script.meta.regions.includes('英国')) {
+    h.test('英国/法国/加拿大/澳大利亚/俄罗斯/印度/马来西亚地区组：默认关闭，开启后按节点生成', () => {
+      const regions = [
+        ['英国', '🇬🇧 英国 01', 'uk.example.com'],
+        ['法国', '🇫🇷 法国 01', 'fr.example.com'],
+        ['加拿大', '🇨🇦 加拿大 01', 'ca.example.com'],
+        ['澳大利亚', '🇦🇺 澳大利亚 01', 'au.example.com'],
+        ['俄罗斯', '🇷🇺 俄罗斯 01', 'ru.example.com'],
+        ['印度', '🇮🇳 印度 01', 'in.example.com'],
+        ['马来西亚', '🇲🇾 马来西亚 01', 'my.example.com'],
+      ];
+      const build = () => {
+        const cfg = fx.minimalSubscription();
+        for (const [, name, server] of regions) {
+          cfg.proxies.push({
+            name,
+            type: 'ss',
+            server,
+            port: 443,
+            cipher: 'aes-256-gcm',
+            password: 'x',
+          });
+        }
+        return api.main(cfg);
+      };
+      let out = build();
+      for (const [groupName, nodeName] of regions) {
+        h.assert(!groupByName(out['proxy-groups'], groupName), `默认不应生成${groupName}组`);
+        h.assert(
+          groupByName(out['proxy-groups'], '其他节点').proxies.includes(nodeName),
+          `关闭的${groupName}节点应归入其他节点`,
+        );
+      }
+      withOptions(api, Object.fromEntries(regions.map(([groupName]) => [groupName, true])), () => {
+        out = build();
+        for (const [groupName, nodeName] of regions) {
+          h.assert(
+            groupByName(out['proxy-groups'], groupName).proxies.includes(nodeName),
+            `开启后应生成${groupName}组并包含对应节点`,
+          );
+        }
+      });
+    });
+    h.test('全量版默认关闭分流组：开关与配置块位于默认启用组之后、AdBlock 之前', () => {
+      const disabledGroups = [
+        ['Cloudflare', 'cloudflare', 'Cloudflare'],
+        ['Reddit', 'reddit', 'Reddit'],
+        ['Line', 'line', 'Line'],
+        ['PikPak', 'pikpak', 'PikPak'],
+        ['Crypto', 'cryptocurrency', 'Crypto'],
+        ['PayPal', 'paypal', 'PayPal'],
+        ['EHentai', 'ehentai', 'EHentai'],
+        ['Patreon', 'patreon', 'Patreon'],
+      ];
+      const keys = Object.keys(api.ruleOptionsEnable);
+      const configNames = api.functionalGroupConfigs.map((group) => group.name);
+      for (const [groupName] of disabledGroups) {
+        h.assertEqual(api.ruleOptionsEnable[groupName], false, `${groupName} 应默认关闭`);
+        h.assert(keys.indexOf(groupName) > keys.indexOf('Spotify'), `${groupName} 开关应排在默认启用组之后`);
+        h.assert(keys.indexOf(groupName) < keys.indexOf('AdBlock'), `${groupName} 开关应排在 AdBlock 之前`);
+      }
+      h.assertDeep(
+        configNames.slice(-(disabledGroups.length + 1)),
+        [...disabledGroups.map(([groupName]) => groupName), 'AdBlock'],
+        '默认关闭组的配置块应连续排在默认启用组之后、AdBlock 之前',
+      );
+
+      const out = api.main(fx.minimalSubscription());
+      for (const [groupName, providerName, targetName] of disabledGroups) {
+        h.assert(!groupByName(out['proxy-groups'], groupName), `默认不应生成 ${groupName} 组`);
+        h.assert(!(providerName in out['rule-providers']), `默认不应加载 ${providerName} 规则集`);
+        h.assert(!out.rules.includes(`RULE-SET,${providerName},${targetName}`), `默认不应生成 ${groupName} 规则`);
+        h.assert(!(`rule-set:${providerName}` in out.dns['nameserver-policy']), `默认不应写入 ${groupName} DNS 策略`);
+      }
+      withOptions(api, Object.fromEntries(disabledGroups.map(([groupName]) => [groupName, true])), () => {
+        const enabledOut = api.main(fx.minimalSubscription());
+        for (const [groupName, providerName, targetName] of disabledGroups) {
+          h.assert(groupByName(enabledOut['proxy-groups'], groupName), `开启后应生成 ${groupName} 组`);
+          h.assert(providerName in enabledOut['rule-providers'], `开启后应加载 ${providerName} 规则集`);
+          h.assert(
+            enabledOut.rules.includes(`RULE-SET,${providerName},${targetName}`),
+            `开启后应生成 ${groupName} 规则`,
+          );
+          // PikPak、EHentai 为直连分流组，不写入 nameserver-policy
+          if (groupName === 'PikPak' || groupName === 'EHentai') continue;
+          h.assert(
+            `rule-set:${providerName}` in enabledOut.dns['nameserver-policy'],
+            `开启后应写入 ${groupName} DNS 策略`,
+          );
+        }
+      });
+    });
+  }
   h.test('分流组添加所有节点=true → 分流组含全部节点', () =>
     withOptions(api, { 分流组添加所有节点: true }, () => {
       const out = api.main(fx.minimalSubscription());

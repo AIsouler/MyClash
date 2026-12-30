@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <g transform="translate(512 512) scale(7.1111111)">
+        <defs>
+            <linearGradient id="unitedkingdom1" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#3B7FE4" />
+                <stop offset="100%" stop-color="#1A359E" />
+            </linearGradient>
+            <linearGradient id="unitedkingdom2" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FCFCFC" />
+                <stop offset="100%" stop-color="#E5E5E5" />
+            </linearGradient>
+            <linearGradient id="unitedkingdom3" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FF4040" />
+                <stop offset="100%" stop-color="#C00405" />
+            </linearGradient>
+            <clipPath id="UnitedKingdomClip">
+                <path d="M-55.17 -51.39L55.17 -51.39C64.46 -51.39 72 -43.85 72 -34.56L72 34.56C72 43.85 64.46 51.39 55.17 51.39L-55.17 51.39C-64.46 51.39 -72 43.85 -72 34.56L-72 -34.56C-72 -43.85 -64.46 -51.39 -55.17 -51.39Z" />
+            </clipPath>
+        </defs>
+        <g clip-path="url(#UnitedKingdomClip)">
+            <rect fill="url(#unitedkingdom1)" x="-72" y="-51.39" width="144" height="102.78" />
+            <path fill="url(#unitedkingdom2)" d="M-72 -51.39L-54 -51.39L72 38.54L72 51.39L54 51.39L-72 -38.54ZM54 -51.39L72 -51.39L72 -38.54L-54 51.39L-72 51.39L-72 38.54Z" />
+            <path fill="url(#unitedkingdom3)" d="M11.99 0L72 42.83L72 51.39L0 0ZM0 8.57L-60.01 51.39L-72 51.39L0 0ZM-72 -51.39L0 0L-11.99 0L-72 -42.83ZM60.01 -51.39L72 -51.39L0 0L0 -8.57Z" />
+            <path fill="url(#unitedkingdom2)" d="M-18 -51.39L-18 51.39L18 51.39L18 -51.39ZM-72 -17.13L-72 17.13L72 17.13L72 -17.13Z" />
+            <path fill="url(#unitedkingdom3)" d="M-10.8 -51.39L-10.8 51.39L10.8 51.39L10.8 -51.39ZM-72 -10.28L-72 10.28L72 10.28L72 -10.28Z" />
+        </g>
+    </g>
+</svg>

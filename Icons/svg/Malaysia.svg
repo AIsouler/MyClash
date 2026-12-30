@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <g transform="translate(512 512) scale(7.1111111)">
+        <defs>
+            <linearGradient id="malaysia1" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FF4040" />
+                <stop offset="100%" stop-color="#C00405" />
+            </linearGradient>
+            <linearGradient id="malaysia2" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FCFCFC" />
+                <stop offset="100%" stop-color="#E5E5E5" />
+            </linearGradient>
+            <linearGradient id="malaysia3" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#3B7FE4" />
+                <stop offset="100%" stop-color="#1A359E" />
+            </linearGradient>
+            <linearGradient id="malaysia4" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FFDD3D" />
+                <stop offset="100%" stop-color="#F7BE00" />
+            </linearGradient>
+            <clipPath id="MalaysiaClip">
+                <path d="M-55.17 -51.39L55.17 -51.39C64.46 -51.39 72 -43.85 72 -34.56L72 34.56C72 43.85 64.46 51.39 55.17 51.39L-55.17 51.39C-64.46 51.39 -72 43.85 -72 34.56L-72 -34.56C-72 -43.85 -64.46 -51.39 -55.17 -51.39Z" />
+            </clipPath>
+        </defs>
+        <g clip-path="url(#MalaysiaClip)">
+            <rect fill="url(#malaysia1)" x="-72" y="-51.39" width="144" height="102.78" />
+            <rect fill="url(#malaysia2)" x="-72" y="-44.05" width="144" height="7.34" />
+            <rect fill="url(#malaysia2)" x="-72" y="-29.37" width="144" height="7.34" />
+            <rect fill="url(#malaysia2)" x="-72" y="-14.68" width="144" height="7.34" />
+            <rect fill="url(#malaysia2)" x="-72" y="0" width="144" height="7.34" />
+            <rect fill="url(#malaysia2)" x="-72" y="14.68" width="144" height="7.34" />
+            <rect fill="url(#malaysia2)" x="-72" y="29.37" width="144" height="7.34" />
+            <rect fill="url(#malaysia2)" x="-72" y="44.05" width="144" height="7.34" />
+            <rect fill="url(#malaysia3)" x="-72" y="-51.39" width="72" height="58.73" />
+            <path fill="url(#malaysia4)" d="M-22.42 -38.97L-20.9 -28.63L-15.05 -37.26L-18.2 -27.32L-9.16 -32.55L-16.32 -24.95L-5.91 -25.78L-15.63 -22.01L-5.91 -18.24L-16.32 -19.08L-9.16 -11.46L-18.2 -16.7L-15.05 -6.74L-20.9 -15.4L-22.4 -5.07L-23.92 -15.4L-29.76 -6.74L-26.64 -16.7L-35.63 -11.46L-28.5 -19.08L-38.91 -18.22L-29.19 -22.01L-38.91 -25.78L-28.5 -24.92L-35.65 -32.55L-26.64 -27.3L-29.76 -37.26L-23.92 -28.61ZM-30.88 -38.54A18.05 18.05 0 1 0 -30.88 -5.52A20.32 20.32 0 1 1 -30.88 -38.52" />
+        </g>
+    </g>
+</svg>

@@ -25,7 +25,7 @@
 
 ## 使用方法
 
-提供**全量版**和**精简版**，两者功能基本一致，仅策略组数量不同（全量版多几个分流组，且多一个韩国的地区组）：
+提供**全量版**和**精简版**，两者功能基本一致，仅策略组数量不同（全量版提供更完整的分流策略组与地区策略组，部分策略组默认关闭，可按需开启）：
 
 - **全量版**：包含完整的分流策略组，适合需要精细分流的用户
 - **精简版**：仅保留常用分流策略组，配置更加简洁
@@ -91,7 +91,7 @@ https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/concordScriptLite
 
 ### 配置文件
 
-配置文件与覆写脚本的整体效果基本一致，但由于 YAML 是静态配置，无法像脚本那样灵活处理
+配置文件仅提供**全量版**，与覆写脚本的整体效果基本一致，但由于 YAML 是静态配置，无法像脚本那样灵活处理
 
 因此存在以下限制：
 
@@ -103,30 +103,14 @@ https://raw.githubusercontent.com/AIsouler/MyClash/main/Script/concordScriptLite
 
 #### mihomo 配置
 
-- **全量版**
-
 ```text
 https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/mihomoConfig.yaml
 ```
 
-- **精简版**
-
-```text
-https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/mihomoConfigLite.yaml
-```
-
 #### FlClash (concord) 配置
-
-- **全量版**
 
 ```text
 https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/concordConfig.yaml
-```
-
-- **精简版**
-
-```text
-https://raw.githubusercontent.com/AIsouler/MyClash/main/Config/concordConfigLite.yaml
 ```
 
 ---

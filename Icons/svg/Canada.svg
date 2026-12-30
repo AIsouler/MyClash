@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <g transform="translate(512 512) scale(7.1111111)">
+        <defs>
+            <linearGradient id="canada1" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FF4040" />
+                <stop offset="100%" stop-color="#C00405" />
+            </linearGradient>
+            <linearGradient id="canada2" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FCFCFC" />
+                <stop offset="100%" stop-color="#E5E5E5" />
+            </linearGradient>
+            <clipPath id="CanadaClip">
+                <path d="M-55.17 -51.39L55.17 -51.39C64.46 -51.39 72 -43.85 72 -34.56L72 34.56C72 43.85 64.46 51.39 55.17 51.39L-55.17 51.39C-64.46 51.39 -72 43.85 -72 34.56L-72 -34.56C-72 -43.85 -64.46 -51.39 -55.17 -51.39Z" />
+            </clipPath>
+        </defs>
+        <g clip-path="url(#CanadaClip)">
+            <rect fill="url(#canada1)" x="-72" y="-51.39" width="144" height="102.78" />
+            <rect fill="url(#canada2)" x="-36" y="-51.39" width="72" height="102.78" />
+            <path fill="url(#canada1)" d="M1.33 28.69L0.69 15.91A1.41 1.41 0 0 1 2.31 14.45L15.05 16.68L13.34 11.95A1.07 1.07 0 0 1 13.62 10.88L27.58 -0.43L24.41 -1.93A0.96 0.96 0 0 1 23.9 -3.1L26.68 -11.58L18.63 -9.87A0.96 0.96 0 0 1 17.56 -10.43L16 -14.09L9.72 -7.37A0.96 0.96 0 0 1 8.07 -8.22L11.09 -23.81L6.25 -21.01A0.96 0.96 0 0 1 4.9 -21.41L0 -31.05L-4.92 -21.39A0.96 0.96 0 0 1 -6.27 -20.96L-11.11 -23.79L-8.09 -8.18A0.96 0.96 0 0 1 -9.74 -7.34L-16.02 -14.07L-17.56 -10.43A0.96 0.96 0 0 1 -18.63 -9.85L-26.68 -11.56L-23.92 -3.08A0.96 0.96 0 0 1 -24.43 -1.91L-27.58 -0.43L-13.62 10.86A1.07 1.07 0 0 1 -13.32 11.93L-15.03 16.68L-2.31 14.45A1.41 1.41 0 0 1 -0.66 15.91L-1.33 28.69Z" />
+        </g>
+    </g>
+</svg>

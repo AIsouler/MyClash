@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <g transform="translate(512 512) scale(7.1111111)">
+        <defs>
+            <linearGradient id="france1" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#3B7FE4" />
+                <stop offset="100%" stop-color="#1A359E" />
+            </linearGradient>
+            <linearGradient id="france2" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FCFCFC" />
+                <stop offset="100%" stop-color="#E5E5E5" />
+            </linearGradient>
+            <linearGradient id="france3" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FF4040" />
+                <stop offset="100%" stop-color="#C00405" />
+            </linearGradient>
+            <clipPath id="FranceClip">
+                <path d="M-55.17 -51.39L55.17 -51.39C64.46 -51.39 72 -43.85 72 -34.56L72 34.56C72 43.85 64.46 51.39 55.17 51.39L-55.17 51.39C-64.46 51.39 -72 43.85 -72 34.56L-72 -34.56C-72 -43.85 -64.46 -51.39 -55.17 -51.39Z" />
+            </clipPath>
+        </defs>
+        <g clip-path="url(#FranceClip)">
+            <rect fill="url(#france1)" x="-72" y="-51.39" width="48" height="102.78" />
+            <rect fill="url(#france2)" x="-24" y="-51.39" width="48" height="102.78" />
+            <rect fill="url(#france3)" x="24" y="-51.39" width="48" height="102.78" />
+        </g>
+    </g>
+</svg>

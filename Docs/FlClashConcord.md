@@ -4,10 +4,10 @@
 
 本仓库为 Concord 单独维护了一套文件（`concord` 版）：
 
-| 版本   | 覆写脚本                                               | 配置文件                                                   |
-| ------ | ------------------------------------------------------ | ---------------------------------------------------------- |
-| 全量版 | [concordScript.js](../Script/concordScript.js)         | [concordConfig.yaml](../Config/concordConfig.yaml)         |
-| 精简版 | [concordScriptLite.js](../Script/concordScriptLite.js) | [concordConfigLite.yaml](../Config/concordConfigLite.yaml) |
+| 版本   | 覆写脚本                                               | 配置文件                                           |
+| ------ | ------------------------------------------------------ | -------------------------------------------------- |
+| 全量版 | [concordScript.js](../Script/concordScript.js)         | [concordConfig.yaml](../Config/concordConfig.yaml) |
+| 精简版 | [concordScriptLite.js](../Script/concordScriptLite.js) | —                                                  |
 
 导入方式见 [README](../README.md) 的「使用方法」；本文只记录 Concord 内核的兼容性差异、告警含义与行为区别，内容依据 Concord 原文档 **[Compatibility With mihomo](https://github.com/concord-net/concord/blob/main/docs/compatibility.md)** 与源码整理，内核升级后以原文档为准。
 
@@ -41,7 +41,7 @@
 
 - 正常模式：与 `手动选择` 等基础组一起生成，并出现在 `默认代理` 与各分流组的成员列表中。
 - 极简分流模式：生成隐藏的 `智能选择` 组，嵌套进 `默认代理` 与 `GLOBAL`；关闭开关时不再生成。
-- 静态配置：`concordConfig.yaml` 与 `concordConfigLite.yaml` 用 `group_common_smart` 锚点定义该组，并列入 `proxies_default`、`proxies_direct` 的成员列表。
+- 静态配置：`concordConfig.yaml` 使用 `group_common_smart` 锚点定义该组，并列入 `proxies_default`、`proxies_direct` 的成员列表。
 - mihomo 版没有这个组。
 
 另外，只用于定义 YAML 锚点的模板键（自身带 `&anchor`，被 `<<: *anchor` 引用）会被 Concord 与 mihomo 一样静默忽略；但多包一层不带锚点的容器键会各报一条 `unknown_key`（`info`），所以本仓库 `concord` 版去掉了多余的容器层，锚点直接挂在会被读取的键上。
