@@ -597,6 +597,16 @@ rules:
   - RULE-SET,twitter,Twitter
   - RULE-SET,meta,Meta
   - RULE-SET,netflix,Netflix
+  - PROCESS-NAME,com.mountains.hills,Emby
+  - PROCESS-NAME,com.hamhub.app,Emby
+  - PROCESS-NAME,com.oumi.utility.media.hub,Emby
+  - PROCESS-NAME,com.feifeiduck.capyplayer,Emby
+  - PROCESS-NAME,com.attempt.afusekt,Emby
+  - PROCESS-NAME,com.hush.yamby,Emby
+  - PROCESS-NAME,com.railux.mobile,Emby
+  - PROCESS-NAME,com.yumilo.player,Emby
+  - PROCESS-NAME,HillsLite.exe,Emby
+  - PROCESS-NAME,HillsPlayer.exe,Emby
   - RULE-SET,emby,Emby
   - RULE-SET,spotify,Spotify
   - RULE-SET,geolocation-!cn,默认代理
