@@ -1,10 +1,7 @@
 /**
- * 用真实 QuickJS 引擎验证 Script/ 下全部覆写脚本（mihomo 版与 concord 版）的兼容性。
- *
- * 覆盖两层验证：
- * 1. 语法解析 + 顶层执行（含所有正则字面量编译）
- * 2. 集成验证：在 QuickJS 上下文实际调用 main() 处理 typicalSubscription 配置，
- *    确认输出结构完整（proxies / proxy-groups / rules / dns / hosts）。
+ * 用真实 QuickJS 引擎验证 Script/ 下全部覆写脚本（mihomo 版与 concord 版）的兼容性：
+ * 在 QuickJS 上下文中加载并顶层执行脚本（含所有正则字面量编译），再实际调用 main() 处理
+ * typicalSubscription 配置，确认输出结构完整（proxies / proxy-groups / rules / dns / hosts）。
  *
  * 由 Test/run-tests.js 调用（pnpm --dir Test run test:quickjs，需要已安装 quickjs-emscripten）。
  */
@@ -49,7 +46,7 @@ function run(ctx, code, filename) {
 
 /**
  * QuickJS 引擎兼容性验证（异步：需等待 WASM 模块初始化）。
- * 覆盖：语法解析 + 顶层执行、实际调用 main() 并校验输出结构完整。
+ * 加载脚本并实际调用 main()，同时覆盖语法解析与顶层执行。
  * 未安装 quickjs-emscripten 时跳过（不记入通过/失败）。
  *
  * @param {object} opts 运行上下文
@@ -67,41 +64,25 @@ async function runQuickJSChecks({ harness, fixtures }) {
 
   const QuickJS = await quickjs.getQuickJS();
 
-  // ---------- 1. 语法解析 + 顶层执行（含所有正则字面量编译） ----------
-  harness.section('QuickJS：语法解析 + 顶层执行');
-  for (const rel of SCRIPT_FILES) {
-    const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    harness.test(`${rel}（${code.split('\n').length} 行）`, () => {
-      const ctx = QuickJS.newContext();
-      try {
-        const r = run(ctx, code, rel);
-        harness.assert(r.ok, r.error || 'QuickJS 解析/执行失败');
-      } finally {
-        ctx.dispose();
-      }
-    });
-  }
-
-  // ---------- 2. 集成验证：QuickJS 中实际调用 main()，并与 Node 引擎对照 ----------
-  harness.section('QuickJS：实际调用 main()');
+  // 加载脚本（语法解析 + 顶层执行）并实际调用 main()，与 Node 引擎结果对照
+  harness.section('QuickJS：加载脚本并实际调用 main()');
   for (const rel of SCRIPT_FILES) {
     const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     const cfgJson = JSON.stringify(fixtures.typicalSubscription());
     const ctx = QuickJS.newContext();
-    let out = null;
     try {
       harness.test(`${rel}：main() 正常运行并产出完整配置`, () => {
-        // 加载脚本并把 main 暴露到 globalThis，然后传入模拟订阅配置并调用
+        // 顶层执行脚本并把 main 暴露到 globalThis，然后传入模拟订阅配置并调用
         const driver = `
 ${code}
 globalThis.__main = main;
 globalThis.__out = JSON.stringify(__main(JSON.parse(${JSON.stringify(cfgJson)})));
 `;
         const r = run(ctx, driver, rel);
-        harness.assert(r.ok, r.error || 'main() 执行失败');
+        harness.assert(r.ok, r.error || 'QuickJS 解析/执行失败');
 
         const outHandle = ctx.getProp(ctx.global, '__out');
-        out = JSON.parse(String(ctx.dump(outHandle)));
+        const out = JSON.parse(String(ctx.dump(outHandle)));
         outHandle.dispose();
 
         harness.assert(Array.isArray(out.proxies) && out.proxies.length > 0, 'proxies 缺失或为空');

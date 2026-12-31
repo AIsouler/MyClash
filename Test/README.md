@@ -56,8 +56,8 @@ pnpm install
 - `getMatchedNodeGroups`：香港 / 日本 / 美国 / 新加坡 / 台湾以及低/高倍率匹配；家宽关键词匹配（入参为已剥离零宽/不可见字符的名称，只做缓存查找与正则匹配）
 - `toMatchableName`：剥离节点名中的零宽/不可见字符（含双向控制符、隐形运算符、隔离符、谚文填充符、BOM），保留 ZWJ/ZWNJ 与变体选择符；供正则匹配与节点名标准化使用，纯函数不改动原节点名
 - `normalizeProxyName`：剥离零宽/不可见字符、自动补国旗、折叠空格、无变化保持原名、仅含不可见字符时保留原名兜底、仅含国旗时不产生尾随空格
-- `fixDialerProxy`：引用目标不存在、为空值或空白时移除引用、无引用字段时原样返回、目标 trim 后解析并写回、自引用/改名后指向自身时移除引用（引用改名/保留由集成测试覆盖）
-- `buildCustomGroup`：未配置自定义节点时不生成组、缺少有效 `name` 时抛出明确错误、未重名保持原名、前缀后仍重名继续加前缀、链式代理启用但未配置节点时抛错、未启用链式代理时移除自定义节点的 `dialer-proxy`
+- `fixDialerProxy`：引用目标不存在、为空值或空白时移除引用、无引用字段时原样返回（改名同步 / 目标 trim / 自引用移除由集成测试覆盖）
+- `buildCustomGroup`：未配置自定义节点时不生成组、缺少有效 `name` 时抛出明确错误、未重名保持原名、前缀后仍重名继续加前缀、链式代理启用但未配置节点时抛错
 
 ### 集成测试（main 覆写）
 
@@ -83,7 +83,7 @@ pnpm install
 - 自定义节点：未配置时不生成自定义节点组；配置后生成自定义节点组（链式代理启用时名“链式落地”，否则“自建节点”）、重名加“自建-”前缀、与策略组/内置目标同名时抛错、不参与 hosts 改写与 DNS 域名处理、默认代理/GLOBAL/手动选择包含自定义节点
 - 默认全局配置：`allow-lan=false` 关闭局域网共享
 - 链式代理：启用后自定义节点强制 `dialer-proxy` 指向“链式中转”组（覆盖已有值），该组仅含订阅节点且仅嵌套进 GLOBAL；未启用时自定义节点组名为“自建节点”、移除自定义节点自带的 `dialer-proxy`、不生成“链式中转”组
-- 异常场景（空节点、仅 direct/reject/rematch/dns 类型、全部可过滤节点、全部节点缺少 name → 抛错；缺少或空白 name 的节点会被直接过滤；Concord 版含仅 tailscale 类型）
+- 异常场景（空节点、仅 direct/reject/rematch/dns 类型、全部可过滤节点 → 抛错；缺少或空白 name 的节点会被直接过滤；Concord 版含仅 tailscale 类型）
 - 输出结构不变量：
   - 静态配置契约：`functionalGroupConfigs` / 节点组名称唯一且均有对应的布尔开关；`baseGroupConfigs` 与 `functionalGroupConfigs` 为独立定义；mihomo 版 `serviceConfigs` 按「基础组 + 分流组 + 节点组」顺序聚合，`Compatible_With_Bettbox.policyGroupOptions` 与 `serviceConfigs` 名称及顺序一致；concord 版不定义 `serviceConfigs`
   - 输出引用完整性（默认 / 极简国内外分流 / 分流组添加所有节点+隐藏手动选择组 / 链式代理四种场景）：策略组成员可解析为节点、策略组或内置目标，`default-selected` 属于自身成员；规则目标与 `RULE-SET` 引用的规则集存在；DNS `fake-ip-filter` / `nameserver-policy` 的 `rule-set:` 与 `#策略组` 引用有效；rule-provider 的 `url` / `path` / `behavior` 合规，mihomo 版 `path-in-bundle` 与 behavior 前缀一致，concord 版不带 `path-in-bundle`
@@ -100,7 +100,7 @@ Test/
 │   ├── loader.js           # vm 沙箱加载脚本并暴露 main / 内部函数 / ruleOptionsEnable 及配置契约字段（baseGroupConfigs、functionalGroupConfigs、nodeGroupConfigs、mihomo 版 serviceConfigs 等）
 │   ├── harness.js          # 轻量断言与 ✓/✗ 输出、汇总
 │   ├── options.js          # ruleOptionsEnable 临时覆写与恢复（单元/集成共用）
-│   ├── fixtures.js         # 模拟订阅配置（典型/精简/空/全部可过滤/hosts 映射/本地监听 policy/无后端映射/零宽字符/家宽/七组 DNS hosts 场景）
+│   ├── fixtures.js         # 模拟订阅配置（典型/精简/空/全部可过滤/hosts 映射/本地监听 policy/零宽字符/家宽/七组 DNS hosts 场景）
 │   ├── scripts.js          # 待测试脚本列表（单一来源，供 run-tests / quickjs-check 共用；suites 声明 node / quickjs 范围）
 │   └── quickjs-check.js    # QuickJS 兼容性验证逻辑（语法解析/顶层执行/main 调用）
 └── suites/

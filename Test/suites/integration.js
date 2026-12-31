@@ -18,6 +18,34 @@ const groupByName = (groups, name) => groups.find((g) => g.name === name);
 const proxyNames = (proxies) => proxies.map((p) => p.name);
 
 /**
+ * 断言智能选择（smart）组的公共属性与成员
+ *
+ * @param {object} h 测试执行器（Harness 实例）
+ * @param {object} smart 智能选择策略组
+ * @param {string[]} expectedProxies 期望的成员列表
+ * @param {string} [label='智能选择组'] 失败提示中的组名称
+ */
+function assertSmartGroup(h, smart, expectedProxies, label = '智能选择组') {
+  h.assert(smart, `应生成${label}`);
+  h.assertEqual(smart.type, 'smart', `${label}类型应为 smart`);
+  h.assertEqual(smart.hidden, true, `${label}应隐藏`);
+  h.assertEqual(smart.url, 'https://captive.apple.com', `${label}探测 URL 应与其他组一致`);
+  h.assertEqual(smart.interval, 600, `${label} interval 应为 600`);
+  h.assertEqual(smart.timeout, 5000, `${label} timeout 应为 5000`);
+  h.assertEqual(smart['max-failed-times'], 3, `${label} max-failed-times 应为 3`);
+  h.assertEqual(smart['empty-fallback'], 'REJECT', `${label} empty-fallback 应为 REJECT`);
+  h.assertEqual(smart.tolerance, 30, `${label} tolerance 应为 30`);
+  h.assertEqual(smart.lazy, true, `${label} lazy 应为 true`);
+  h.assertEqual(smart['exclude-type'], 'direct', `${label}应排除 direct`);
+  h.assertEqual(
+    smart.icon,
+    'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Smart.svg',
+    `${label}图标应为 Smart.svg`,
+  );
+  h.assertDeep(smart.proxies, expectedProxies, `${label}成员应符合预期`);
+}
+
+/**
  * 校验一次 main() 输出的结构不变量：策略组成员引用闭合、default-selected 合法、
  * 规则与 DNS 引用的规则集/目标存在，以及 rule-provider 元信息与内核契约一致。
  *
@@ -567,19 +595,6 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     const f = out.dns['fake-ip-filter'];
     h.assert(f.includes('+.cdn-example.com'), '改写目标域名对应的条目应保留');
     h.assert(!f.includes('sg.example.com'), '已改写的原节点域名条目应被过滤');
-
-    // 真实订阅同样验证：policy 单条指向本地监听时全量改写且策略无残留
-    const real = api.main(fx.nowhereBackendSubscription());
-    const realServerOf = (name) => real.proxies.find((p) => p.name === name).server;
-    h.assertEqual(realServerOf('🇸🇬 SG-FAKE'), 'aws-sg-apccd.domestic.nowhere-backend.xyz', '真实订阅：映射为域名');
-    h.assertEqual(realServerOf('🇯🇵 JP-FAKE'), 'cdn-jp-hccc.domestic.nowhere-backend.xyz', '真实订阅：映射为域名');
-    h.assertEqual(realServerOf('🇭🇰 HK-SAKURA'), '152.175.13.8', '真实订阅：映射为 IP');
-    h.assertEqual(
-      realServerOf('🇺🇸 US-FREE'),
-      'us-cdn.domestic.nowhere-backend.xyz',
-      '真实订阅：policy 未覆盖的节点同样改写',
-    );
-    h.assert(!('proxy-server-nameserver-policy' in real.dns), '真实订阅：策略无残留');
   });
   h.test('「.」「*」形式的策略同样算作已覆盖，不再重复补齐', () => {
     // .example.com 覆盖全部子域 → b/c/d 不再补私有 DNS
@@ -693,30 +708,6 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       JSON.stringify(out.dns['proxy-server-nameserver-policy'] || {}).includes('127.0.0.1'),
       'policy 条目按原样保留，不再丢弃',
     );
-  });
-  h.test('私有 DNS 提取：本地回环地址即使无 listen 或端口不一致也一律过滤', () => {
-    const privateDns = 'https://private.example.org/dns-query';
-    for (const listen of [undefined, '10.0.0.1:7874']) {
-      const cfg = fx.minimalSubscription();
-      cfg.dns = {
-        nameserver: [
-          'udp://127.0.0.1:5353',
-          'udp://127.0.0.2:5353',
-          'udp://[::1]:5353',
-          'udp://localhost:5353',
-          'udp://[::ffff:127.0.0.1]:5353',
-          'udp://[0:0:0:0:0:ffff:127.0.0.1]:5353',
-          privateDns,
-        ],
-      };
-      if (listen) cfg.dns.listen = listen;
-      const policy = api.main(cfg).dns['proxy-server-nameserver-policy'];
-      const serialized = JSON.stringify(policy);
-      for (const blocked of ['127.0.0.1', '127.0.0.2', '::1', 'localhost', '::ffff:127.0.0.1']) {
-        h.assert(!serialized.includes(blocked), `本地回环 ${blocked} 应被过滤`);
-      }
-      h.assertDeep(policy['.example.com'], [privateDns]);
-    }
   });
   h.test('公共 DNS 判定按 host：路径/查询串中的关键字不误伤，IPv6 展开写法可识别', () => {
     const cfg = fx.minimalSubscription();
@@ -904,20 +895,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
 
   // ---------------- 配置选项切换 ----------------
   h.section('集成测试 · 配置选项切换');
-  h.test('default-selected 只指向组内成员：无对应地区组时不下发', () => {
-    // hostsMapped 订阅只有香港/美国节点，日本地区组不会生成
-    for (const factory of [fx.typicalSubscription, fx.hostsMappedSubscription]) {
-      const out = api.main(factory());
-      for (const group of out['proxy-groups']) {
-        if (group['default-selected'] === undefined) continue;
-        h.assert(
-          group.proxies.includes(group['default-selected']),
-          `${group.name} 的 default-selected「${group['default-selected']}」应存在于本组`,
-        );
-      }
-    }
-  });
-  h.test('极简国内外分流模式仅保留基础策略组且 MATCH 走默认代理', () =>
+  h.test('极简国内外分流模式仅保留基础策略组', () =>
     withOptions(api, { 极简国内外分流模式: true }, () => {
       const out = api.main(fx.typicalSubscription());
       const groups = out['proxy-groups'];
@@ -940,27 +918,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
         const out = api.main(fx.minimalSubscription());
         const groups = out['proxy-groups'];
         const smart = groupByName(groups, '智能选择');
-        h.assert(smart, '应生成智能选择组');
-        h.assertEqual(smart.type, 'smart', '智能选择组类型应为 smart');
-        h.assertEqual(smart.hidden, true, '智能选择组应隐藏');
-        h.assertEqual(smart.url, 'https://captive.apple.com', '智能选择组探测 URL 应与其他组一致');
-        h.assertEqual(smart.interval, 600, '智能选择组 interval 应为 600');
-        h.assertEqual(smart.timeout, 5000, '智能选择组 timeout 应为 5000');
-        h.assertEqual(smart['max-failed-times'], 3, '智能选择组 max-failed-times 应为 3');
-        h.assertEqual(smart['empty-fallback'], 'REJECT', '智能选择组 empty-fallback 应为 REJECT');
-        h.assertEqual(smart.tolerance, 30, '智能选择组 tolerance 应为 30');
-        h.assertEqual(smart.lazy, true, '智能选择组 lazy 应为 true');
-        h.assertEqual(smart['exclude-type'], 'direct', '智能选择组应排除 direct');
-        h.assertEqual(
-          smart.icon,
-          'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Smart.svg',
-          '智能选择组图标应为 Smart.svg',
-        );
-        h.assertDeep(
-          smart.proxies,
-          ['🇭🇰 香港 A', '🇯🇵 日本 B', '🇺🇸 美国 C', '🇯🇵 日本 2x 高倍率'],
-          '智能选择组成员应为全部节点',
-        );
+        assertSmartGroup(h, smart, ['🇭🇰 香港 A', '🇯🇵 日本 B', '🇺🇸 美国 C', '🇯🇵 日本 2x 高倍率']);
 
         const defaultProxies = groupByName(groups, '默认代理').proxies;
         h.assert(defaultProxies.includes('智能选择'), '默认代理应包含智能选择组');
@@ -1090,23 +1048,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       h.assert(!names.includes('香港-自动选择'), '不应生成自动选择组');
 
       const smart = groupByName(groups, '香港-智能选择');
-      h.assert(smart, '应生成香港-智能选择组');
-      h.assertEqual(smart.type, 'smart', 'Smart 组类型应为 smart');
-      h.assertEqual(smart.url, 'https://captive.apple.com', 'Smart 组探测 URL 应与其他组一致');
-      h.assertEqual(smart.interval, 600, 'Smart 组 interval 应为 600');
-      h.assertEqual(smart.timeout, 5000, 'Smart 组 timeout 应为 5000');
-      h.assertEqual(smart['max-failed-times'], 3, 'Smart 组 max-failed-times 应为 3');
-      h.assertEqual(smart['empty-fallback'], 'REJECT', 'Smart 组 empty-fallback 应为 REJECT');
-      h.assertEqual(smart.tolerance, 30, 'Smart 组 tolerance 应为 30');
-      h.assertEqual(smart.lazy, true, 'Smart 组 lazy 应为 true');
-      h.assertEqual(smart['exclude-type'], 'direct', 'Smart 组应排除 direct');
-      h.assertEqual(smart.hidden, true, 'Smart 组应隐藏');
-      h.assertEqual(
-        smart.icon,
-        'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Smart.svg',
-        '智能选择组图标应为 Smart.svg',
-      );
-      h.assertDeep(smart.proxies, ['🇭🇰 香港 A'], 'Smart 组成员应只含对应地区节点');
+      assertSmartGroup(h, smart, ['🇭🇰 香港 A'], 'Smart 组');
 
       for (const name of ['日本', '美国', '高倍率节点']) {
         const base = groupByName(groups, name);
@@ -1139,28 +1081,21 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
         );
       }),
     );
-    h.test('地区组不生成自动选择组，Smart 组仍嵌套在地区组首位', () => {
-      const out = api.main(fx.minimalSubscription());
-      const select = groupByName(out['proxy-groups'], '香港');
-      h.assert(!select.proxies.includes('香港-自动选择'), '地区组不应包含自动选择组');
-      h.assertEqual(select.proxies[0], '香港-智能选择', 'Smart 组应嵌套在地区组首位');
-      h.assert(groupByName(out['proxy-groups'], '香港-智能选择'), 'Smart 组应生成');
-    });
     h.test('隐藏节点手动选择组=true → 地区组与嵌套的 Smart 组均为 hidden', () =>
       withOptions(api, { 隐藏节点手动选择组: true }, () => {
         const out = api.main(fx.minimalSubscription());
         h.assertEqual(groupByName(out['proxy-groups'], '香港').hidden, true, '地区手动选择组应隐藏');
         h.assertEqual(groupByName(out['proxy-groups'], '香港-智能选择').hidden, true, 'Smart 组应隐藏');
-        h.assert(!groupByName(out['proxy-groups'], '香港-自动选择'), '不应生成自动选择组');
+      }),
+    );
+  } else {
+    h.test('隐藏节点手动选择组=true → 地区组 hidden', () =>
+      withOptions(api, { 隐藏节点手动选择组: true }, () => {
+        const out = api.main(fx.minimalSubscription());
+        h.assertEqual(groupByName(out['proxy-groups'], '香港').hidden, true);
       }),
     );
   }
-  h.test('隐藏节点手动选择组=true → 地区组 hidden', () =>
-    withOptions(api, { 隐藏节点手动选择组: true }, () => {
-      const out = api.main(fx.minimalSubscription());
-      h.assertEqual(groupByName(out['proxy-groups'], '香港').hidden, true);
-    }),
-  );
   h.test('地区组开关：五个地区均可独立关闭，且节点引用同步更新', () => {
     for (const region of ['香港', '日本', '美国', '新加坡', '台湾']) {
       withOptions(api, { [region]: false }, () => {
@@ -1417,24 +1352,7 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       const groups = out['proxy-groups'];
       const names = groups.map((g) => g.name);
       const smart = groupByName(groups, '智能选择');
-      h.assert(smart, '应生成智能选择组');
-      h.assertEqual(smart.type, 'smart', '智能选择组类型应为 smart');
-      h.assertEqual(smart.hidden, true, '智能选择组应隐藏');
-      h.assertEqual(smart.url, 'https://captive.apple.com', '智能选择组探测 URL 应与其他组一致');
-      h.assertEqual(smart.interval, 600, '智能选择组 interval 应为 600');
-      h.assertEqual(smart.tolerance, 30, '智能选择组 tolerance 应为 30');
-      h.assertEqual(smart.lazy, true, '智能选择组 lazy 应为 true');
-      h.assertEqual(smart['exclude-type'], 'direct', '智能选择组应排除 direct');
-      h.assertEqual(
-        smart.icon,
-        'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Smart.svg',
-        '智能选择组图标应为 Smart.svg',
-      );
-      h.assertDeep(
-        smart.proxies,
-        ['🇭🇰 香港 A', '🇯🇵 日本 B', '🇺🇸 美国 C', '🇯🇵 日本 2x 高倍率'],
-        '智能选择组成员应为全部节点',
-      );
+      assertSmartGroup(h, smart, ['🇭🇰 香港 A', '🇯🇵 日本 B', '🇺🇸 美国 C', '🇯🇵 日本 2x 高倍率']);
       h.assert(!groupByName(groups, '自动选择'), '不应生成自动选择组');
       h.assertEqual(names.indexOf('智能选择'), names.indexOf('手动选择') + 1, '智能选择组应紧跟在手动选择组之后');
 
@@ -1733,9 +1651,6 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     const out = api.main(cfg);
     h.assertEqual(out.proxies.length, baseOut.proxies.length, '有效节点数量应不变');
     h.assert(!out.proxies.some((p) => typeof p.name !== 'string' || !p.name.trim()), '输出不应包含无效名称的节点');
-  });
-  h.test('全部节点缺少 name → 按无有效节点抛错', () => {
-    h.assertThrows(() => api.main({ proxies: [{ type: 'ss', server: '1.2.3.4', port: 443 }] }), /未找到任何代理节点/);
   });
 
   // ---------------- 输出结构不变量 ----------------

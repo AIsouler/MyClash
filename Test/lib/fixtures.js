@@ -221,75 +221,6 @@ function localListenPolicySubscription() {
 }
 
 /**
- * 私有节点域名 + hosts 映射场景（取自真实订阅）：
- * 节点域名经 proxy-server-nameserver-policy 指向本地 listen 监听，hosts 把节点域名映射为
- * 国内 CDN 域名或固定 IP；proxy-server-nameserver 为公共 DNS，改写由条件 3（policy 条目指向
- * 本地 listen）触发，改写后原域名不再命中节点域名，策略整体不输出。
- */
-function nowhereBackendSubscription() {
-  return {
-    dns: {
-      enable: true,
-      listen: '127.0.0.1:7874',
-      nameserver: ['https://223.5.5.5/dns-query'],
-      'proxy-server-nameserver': ['https://223.5.5.5/dns-query'],
-      'proxy-server-nameserver-policy': {
-        'sg-aws-stable.private.nowhere-backend.xyz': 'udp://127.0.0.1:7874',
-        'jp-aws-stable.private.nowhere-backend.xyz': 'udp://127.0.0.1:7874',
-      },
-      'fake-ip-filter': [
-        'aws-sg-apccd.domestic.nowhere-backend.xyz',
-        'cdn-jp-hccc.domestic.nowhere-backend.xyz',
-        'sg-aws-stable.private.nowhere-backend.xyz',
-        'jp-aws-stable.private.nowhere-backend.xyz',
-        'hk-sakura.private.nowhere-backend.xyz',
-        '*.lan',
-      ],
-    },
-    hosts: {
-      'hk-sakura.private.nowhere-backend.xyz': '152.175.13.8',
-      'sg-aws-stable.private.nowhere-backend.xyz': 'aws-sg-apccd.domestic.nowhere-backend.xyz',
-      'jp-aws-stable.private.nowhere-backend.xyz': 'cdn-jp-hccc.domestic.nowhere-backend.xyz',
-      'us-free.private.nowhere-backend.xyz': 'us-cdn.domestic.nowhere-backend.xyz',
-    },
-    proxies: [
-      {
-        name: '🇸🇬 SG-FAKE',
-        type: 'ss',
-        server: 'sg-aws-stable.private.nowhere-backend.xyz',
-        port: 443,
-        cipher: 'aes-256-gcm',
-        password: 'x',
-      },
-      {
-        name: '🇯🇵 JP-FAKE',
-        type: 'ss',
-        server: 'jp-aws-stable.private.nowhere-backend.xyz',
-        port: 443,
-        cipher: 'aes-256-gcm',
-        password: 'x',
-      },
-      {
-        name: '🇭🇰 HK-SAKURA',
-        type: 'ss',
-        server: 'hk-sakura.private.nowhere-backend.xyz',
-        port: 443,
-        cipher: 'aes-256-gcm',
-        password: 'x',
-      },
-      {
-        name: '🇺🇸 US-FREE',
-        type: 'ss',
-        server: 'us-free.private.nowhere-backend.xyz',
-        port: 443,
-        cipher: 'aes-256-gcm',
-        password: 'x',
-      },
-    ],
-  };
-}
-
-/**
  * 逐字符插入零宽空格 U+200B，模拟部分机场对节点名的处理
  *
  * @param {string} name 原始节点名称
@@ -474,7 +405,6 @@ module.exports = {
   allFilteredSubscription,
   hostsMappedSubscription,
   localListenPolicySubscription,
-  nowhereBackendSubscription,
   invisibleCharsSubscription,
   homeBroadbandSubscription,
   dnsHostsTestSubscriptions,

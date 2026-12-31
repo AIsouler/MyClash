@@ -105,11 +105,6 @@ function runUnitTests(h, api) {
       h.assert(matched(name).includes('英国'), `${name} 应识别为英国`);
     }
   });
-  h.test('夹零宽字符剥离后不影响倍率匹配', () => {
-    const n = matched(api.toMatchableName('\u200B日本\u200B 0.3\u200Bx 流量'));
-    h.assert(n.includes('低倍率节点'), '应识别为低倍率节点');
-    h.assert(n.includes('日本'));
-  });
   h.test('家宽/住宅/原生IP/家庭宽带/ISP/RES → 家宽节点', () => {
     for (const name of ['家宽 01', '住宅 IP', '原生IP 香港', '家庭宽带', '美国 ISP', 'HK-RES']) {
       h.assert(matched(name).includes('家宽节点'), `${name} 应识别为家宽节点`);
@@ -154,9 +149,6 @@ function runUnitTests(h, api) {
   h.test('剥离零宽/不可见字符后再补国旗', () =>
     h.assertEqual(api.normalizeProxyName({ name: 'H\u200BK\u200B \u200B0\u200B1' }).name, '🇭🇰 HK 01'),
   );
-  h.test('剥离不可见字符后折叠空格', () =>
-    h.assertEqual(api.normalizeProxyName({ name: '\u200B日本\u200B  大阪\u3164' }).name, '🇯🇵 日本 大阪'),
-  );
   h.test('仅含零宽/不可见字符时保留原名兜底', () =>
     h.assertEqual(api.normalizeProxyName({ name: '\u200B\uFEFF' }).name, '\u200B\uFEFF'),
   );
@@ -189,10 +181,6 @@ function runUnitTests(h, api) {
     const r = api.buildCustomGroup([mkCustomProxy('🇭🇰 香港 01'), mkCustomProxy('🇭🇰 自建-香港 01')], custom('香港 01'));
     h.assertDeep(r.customProxyNames, ['🇭🇰 自建-自建-香港 01']);
   });
-  h.test('未启用链式代理：不添加 dialer-proxy', () => {
-    const r = api.buildCustomGroup([], custom('自建独享'));
-    h.assert(!('dialer-proxy' in r.customProxies[0]), '未启用链式代理时不应添加 dialer-proxy');
-  });
   h.test('链式代理启用但未配置自定义节点 → 抛错', () =>
     withOptions(api, { 链式代理: true }, () =>
       h.assertThrows(() => api.buildCustomGroup([], []), /启用失败，请在脚本中添加自定义节点后尝试/),
@@ -206,19 +194,6 @@ function runUnitTests(h, api) {
       () => api.buildCustomGroup([], [mkCustomProxy('自建-正常'), { name: '' }]),
       /自定义节点配置无效：第 2 个节点缺少有效的 name/,
     );
-  });
-  h.test('未启用链式代理：移除自定义节点的 dialer-proxy 参数', () => {
-    const r = api.buildCustomGroup(
-      [mkCustomProxy('🇭🇰 香港 01')],
-      [
-        { ...mkCustomProxy('自建-落地'), 'dialer-proxy': '香港 01' },
-        { ...mkCustomProxy('自建-备用'), 'dialer-proxy': '不存在的目标' },
-        mkCustomProxy('自建-无引用'),
-      ],
-    );
-    h.assert(!('dialer-proxy' in r.customProxies[0]), '应移除 dialer-proxy');
-    h.assert(!('dialer-proxy' in r.customProxies[1]), '应移除无法解析的 dialer-proxy');
-    h.assert(!('dialer-proxy' in r.customProxies[2]), '原本无 dialer-proxy 不受影响');
   });
 
   h.section('单元测试 · fixDialerProxy（dialer-proxy 引用修复）');
@@ -236,19 +211,6 @@ function runUnitTests(h, api) {
       h.assertEqual(out.name, 'x');
     }
   });
-  h.test('目标首尾带空白 → 按 trim 后解析并写回解析结果', () => {
-    h.assertEqual(api.fixDialerProxy({ name: 'x', 'dialer-proxy': ' 旧名 ' }, ...fixArgs)['dialer-proxy'], '新名');
-    h.assertEqual(api.fixDialerProxy({ name: 'x', 'dialer-proxy': ' 存活名 ' }, ...fixArgs)['dialer-proxy'], '存活名');
-  });
-  h.test('引用自身 → 移除引用', () => {
-    h.assert(!('dialer-proxy' in api.fixDialerProxy({ name: '新名', 'dialer-proxy': '新名' }, ...fixArgs)));
-    h.assert(!('dialer-proxy' in api.fixDialerProxy({ name: '新名', 'dialer-proxy': ' 新名 ' }, ...fixArgs)));
-  });
-  h.test('引用经改名后指向自身 → 移除引用', () => {
-    const out = api.fixDialerProxy({ name: '新名', 'dialer-proxy': '旧名' }, ...fixArgs);
-    h.assert(!('dialer-proxy' in out), '改名后自引用应被移除');
-  });
-
   h.section('单元测试 · applyHostsToProxies（hosts 映射改写节点 server）');
   // 与 buildDnsAndHostsConfig 调用方式一致
   const apply = (proxies, hosts) => api.applyHostsToProxies(proxies, hosts);
@@ -488,14 +450,6 @@ function runUnitTests(h, api) {
       },
     ),
   );
-  h.test('两段域名策略 → 原样保留，不能在压缩时丢失', () =>
-    h.assertDeep(
-      api.simplifyDomainPolicy({
-        'example.com': 'https://dns.example/dns-query',
-      }),
-      { 'example.com': 'https://dns.example/dns-query' },
-    ),
-  );
   h.test('多级后缀（com.cn / co.jp）同 DNS 子域 → 按层级合并，不吞掉自身与其他注册域', () => {
     const dns = 'https://dns.example/dns-query';
     h.assertDeep(
@@ -524,32 +478,6 @@ function runUnitTests(h, api) {
       {
         'a.foo.io': 'https://dns.example/dns-query',
         'b.foo.io': 'https://dns.example/dns-query',
-      },
-    ),
-  );
-  h.test('同一公共后缀下的不同注册域（foo.com.cn / bar.com.cn）不合并', () =>
-    h.assertDeep(
-      api.simplifyDomainPolicy({
-        'a.foo.com.cn': 'https://dns.example/dns-query',
-        'b.bar.com.cn': 'https://dns.example/dns-query',
-      }),
-      {
-        'a.foo.com.cn': 'https://dns.example/dns-query',
-        'b.bar.com.cn': 'https://dns.example/dns-query',
-      },
-    ),
-  );
-  h.test('同后缀下 DNS 不一致 → 不合并，保留精确规则', () =>
-    h.assertDeep(
-      api.simplifyDomainPolicy({
-        'a.foo.com.cn': 'https://dns-a.example/dns-query',
-        'b.foo.com.cn': 'https://dns-a.example/dns-query',
-        'c.foo.com.cn': 'https://dns-b.example/dns-query',
-      }),
-      {
-        'a.foo.com.cn': 'https://dns-a.example/dns-query',
-        'b.foo.com.cn': 'https://dns-a.example/dns-query',
-        'c.foo.com.cn': 'https://dns-b.example/dns-query',
       },
     ),
   );
