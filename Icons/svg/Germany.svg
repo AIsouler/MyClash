@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <g transform="translate(512 512) scale(7.1111111)">
+        <defs>
+            <linearGradient id="germany1" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#DD0000" />
+                <stop offset="100%" stop-color="#C20000" />
+            </linearGradient>
+            <linearGradient id="germany2" gradientUnits="userSpaceOnUse" x1="0" y1="-51.39" x2="0" y2="51.39">
+                <stop offset="0" stop-color="#FFCE00" />
+                <stop offset="100%" stop-color="#E0B500" />
+            </linearGradient>
+            <clipPath id="GermanyClip">
+                <path d="M-55.17 -51.39L55.17 -51.39C64.46 -51.39 72 -43.85 72 -34.56L72 34.56C72 43.85 64.46 51.39 55.17 51.39L-55.17 51.39C-64.46 51.39 -72 43.85 -72 34.56L-72 -34.56C-72 -43.85 -64.46 -51.39 -55.17 -51.39Z" />
+            </clipPath>
+        </defs>
+        <g clip-path="url(#GermanyClip)">
+            <rect fill="#000000" x="-72" y="-51.39" width="144" height="34.26" />
+            <rect fill="url(#germany1)" x="-72" y="-17.13" width="144" height="34.26" />
+            <rect fill="url(#germany2)" x="-72" y="17.13" width="144" height="34.26" />
+        </g>
+    </g>
+</svg>

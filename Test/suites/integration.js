@@ -1296,10 +1296,11 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
   }
   // 新增地区组与默认关闭分流组仅全量版脚本包含
   if (script.meta.regions.includes('英国')) {
-    h.test('英国/法国/加拿大/澳大利亚/俄罗斯/印度/马来西亚地区组：默认关闭，开启后按节点生成', () => {
+    h.test('英国/法国/德国/加拿大/澳大利亚/俄罗斯/印度/马来西亚地区组：默认关闭，开启后按节点生成', () => {
       const regions = [
         ['英国', '🇬🇧 英国 01', 'uk.example.com'],
         ['法国', '🇫🇷 法国 01', 'fr.example.com'],
+        ['德国', '🇩🇪 德国 01', 'de.example.com'],
         ['加拿大', '🇨🇦 加拿大 01', 'ca.example.com'],
         ['澳大利亚', '🇦🇺 澳大利亚 01', 'au.example.com'],
         ['俄罗斯', '🇷🇺 俄罗斯 01', 'ru.example.com'],
