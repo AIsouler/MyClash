@@ -58,6 +58,51 @@ function runUnitTests(h, api) {
     h.assert(n.includes('香港'));
   });
   h.test('无地区关键词 → 空结果', () => h.assertEqual(matched('随便测试名称').length, 0));
+  h.test('国家代码统一为 2 位 + 可选第 3 位字母', () => {
+    const cases = [
+      ['HK', 'HKG', '香港'],
+      ['JP', 'JPN', '日本'],
+      ['US', 'USA', '美国'],
+      ['SG', 'SGP', '新加坡'],
+      ['TW', 'TWN', '台湾'],
+    ];
+    for (const [short, long, region] of cases) {
+      for (const code of [short, long]) {
+        h.assert(matched(`${code} 01`).includes(region), `${code} 应识别为 ${region}`);
+        h.assert(!matched(`${code}X 01`).includes(region), `${code}X 不应识别为 ${region}`);
+      }
+    }
+  });
+  h.test('扩展地区国家代码：韩国特例与英/法/加/澳/俄/印/马 2 位与 3 位', () => {
+    const cases = [
+      ['KR', 'KOR', '韩国'],
+      ['UK', 'GB', '英国'],
+      ['GBR', null, '英国'],
+      ['FR', 'FRA', '法国'],
+      ['CA', 'CAN', '加拿大'],
+      ['AU', 'AUS', '澳大利亚'],
+      ['RU', 'RUS', '俄罗斯'],
+      ['IN', 'IND', '印度'],
+      ['MY', 'MYS', '马来西亚'],
+    ];
+    const available = new Set(api.nodeGroupConfigs.filter((g) => g.type === 'region').map((g) => g.name));
+    for (const [short, long, region] of cases) {
+      if (!available.has(region)) continue;
+      for (const code of [short, long].filter(Boolean)) {
+        h.assert(matched(`${code} 01`).includes(region), `${code} 应识别为 ${region}`);
+      }
+    }
+  });
+  h.test('英国 GB 不误匹配流量单位（数字后的 GB/GBR）', () => {
+    const available = new Set(api.nodeGroupConfigs.filter((g) => g.type === 'region').map((g) => g.name));
+    if (!available.has('英国')) return;
+    for (const name of ['100GB 流量', '100 GB 流量', '100   GB 流量', '100\u3000GB 流量', '1.5  GB', '500 gb 剩余']) {
+      h.assert(!matched(name).includes('英国'), `${name} 不应识别为英国`);
+    }
+    for (const name of ['GB 01', 'GB-01', 'GB01', 'GBR 01', 'IPLC GB 02', '专线   GB 03']) {
+      h.assert(matched(name).includes('英国'), `${name} 应识别为英国`);
+    }
+  });
   h.test('夹零宽字符剥离后不影响倍率匹配', () => {
     const n = matched(api.toMatchableName('\u200B日本\u200B 0.3\u200Bx 流量'));
     h.assert(n.includes('低倍率节点'), '应识别为低倍率节点');
