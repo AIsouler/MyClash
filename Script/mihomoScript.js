@@ -69,6 +69,7 @@ const ruleOptionsEnable = {
   // 以下为非分流策略配置
   极简国内外分流模式: false, // 是否启用极简国内外分流模式
   生成节点自动选择组: true, // 是否为各节点策略组生成“名称-自动选择”组
+  合并订阅时区分节点组: false, // 是否为节点组名称追加“-配置名称”（如“香港-机场”），用于 Bettbox 合并订阅时为不同配置生成独立节点组
   隐藏节点手动选择组: false, // 是否隐藏各节点策略组的手动选择组及“直连”组
   分流组添加所有节点: false, // 是否为各分流组添加全部节点（拒绝类分流组除外）
   过滤低倍率节点: false, // 是否过滤低倍率节点
@@ -749,22 +750,42 @@ function filterAndNormalizeProxies(config) {
 // ---构建节点策略组（地区/倍率/家宽/其他）---
 
 /**
+ * 获取节点组名称后缀：开启“合并订阅时区分节点组”且处于合并订阅时，
+ * 返回“-配置名称”（去除配置名称首尾空白）；否则返回空串
+ * BettboxContext 为 Bettbox 提供的全局上下文，包含当前是否为合并订阅（isAggregation）及合并成员列表（members）
+ *
+ * @param {string} [profileName] 客户端传入的配置名称
+ */
+function getNodeGroupNameSuffix(profileName) {
+  if (!ruleOptionsEnable.合并订阅时区分节点组 || typeof profileName !== 'string') return '';
+
+  if (typeof BettboxContext !== 'undefined' && BettboxContext && !BettboxContext.isAggregation) return '';
+
+  const trimmedProfileName = profileName.trim();
+  if (!trimmedProfileName) return '';
+
+  return `-${trimmedProfileName}`;
+}
+
+/**
  * 构建单个节点策略组（地区/倍率/家宽/其他），可附带“名称-自动选择”组
  *
  * @param {string} name 策略组名称
  * @param {string} icon 策略组图标 URL
  * @param {string[]} proxyNames 组内代理节点名称列表
+ * @param {string} nodeGroupNameSuffix 节点组名称后缀（空串表示不追加）
  */
-function createNodeGroup(name, icon, proxyNames) {
+function createNodeGroup(name, icon, proxyNames, nodeGroupNameSuffix) {
+  const groupName = `${name}${nodeGroupNameSuffix}`;
   const generateAutoSelectEnabled = ruleOptionsEnable.生成节点自动选择组;
   const hideManualSelectGroupEnabled = ruleOptionsEnable.隐藏节点手动选择组;
 
   if (generateAutoSelectEnabled) {
-    const urlTestName = `${name}-自动选择`;
+    const urlTestName = `${groupName}-自动选择`;
     return [
       {
         ...selectBaseOption,
-        name,
+        name: groupName,
         icon,
         proxies: [urlTestName, ...proxyNames],
         hidden: hideManualSelectGroupEnabled,
@@ -779,7 +800,7 @@ function createNodeGroup(name, icon, proxyNames) {
   return [
     {
       ...selectBaseOption,
-      name,
+      name: groupName,
       icon,
       proxies: proxyNames,
       hidden: hideManualSelectGroupEnabled,
@@ -792,8 +813,9 @@ function createNodeGroup(name, icon, proxyNames) {
  *
  * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表
  * @param {object[]} customProxies 标准化后的自定义节点列表
+ * @param {string} nodeGroupNameSuffix 节点组名称后缀（空串表示不追加）
  */
-function buildNodeGroups(filteredProxies, customProxies) {
+function buildNodeGroups(filteredProxies, customProxies, nodeGroupNameSuffix) {
   const isNodeGroupEnabled = (group) => Boolean(ruleOptionsEnable[group.name]);
 
   const proxyNamesByNodeGroup = Object.fromEntries(nodeGroupConfigs.map(({ name }) => [name, []]));
@@ -814,10 +836,14 @@ function buildNodeGroups(filteredProxies, customProxies) {
 
   const generatedNodeGroups = nodeGroupConfigs
     .filter((group) => proxyNamesByNodeGroup[group.name].length > 0 && isNodeGroupEnabled(group))
-    .flatMap((group) => createNodeGroup(group.name, group.icon, proxyNamesByNodeGroup[group.name]));
+    .flatMap((group) =>
+      createNodeGroup(group.name, group.icon, proxyNamesByNodeGroup[group.name], nodeGroupNameSuffix),
+    );
 
   if (otherProxyNames.length > 0) {
-    generatedNodeGroups.push(...createNodeGroup('其他节点', `${iconBaseUrl}WorldMap.svg`, otherProxyNames));
+    generatedNodeGroups.push(
+      ...createNodeGroup('其他节点', `${iconBaseUrl}WorldMap.svg`, otherProxyNames, nodeGroupNameSuffix),
+    );
   }
 
   return generatedNodeGroups;
@@ -971,8 +997,9 @@ function buildBaseGroups(allProxyNames) {
  * @param {object[]} filteredProxies 过滤并标准化后的订阅节点列表
  * @param {object[]} generatedNodeGroups 已生成的地区/倍率/家宽等节点策略组列表
  * @param {object} customInfo 自定义节点汇总信息（customProxyNames、customNodeGroup）
+ * @param {string} nodeGroupNameSuffix 节点组名称后缀（空串表示不追加）
  */
-function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo) {
+function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo, nodeGroupNameSuffix) {
   const minimalModeEnabled = ruleOptionsEnable.极简国内外分流模式;
   const chainEnabled = ruleOptionsEnable.链式代理;
 
@@ -994,6 +1021,10 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
   if (minimalModeEnabled) {
     return buildMinimalFunctionalGroups(allProxyNames, customNodeGroupNames, chainGroup);
   }
+
+  const nodeGroupNameMap = new Map(
+    [...nodeGroupConfigs.map((group) => group.name), '其他节点'].map((name) => [name, `${name}${nodeGroupNameSuffix}`]),
+  );
 
   const selectNodeGroupNames = generatedNodeGroups
     .filter((group) => group.type === 'select')
@@ -1045,9 +1076,9 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
           ...(group.direct ? ['直连'] : []),
         ];
 
-    const defaultSelected = (
-      Array.isArray(group.defaultSelected) ? group.defaultSelected : [group.defaultSelected]
-    ).find((name) => functionalGroupProxyNames.includes(name));
+    const defaultSelected = (Array.isArray(group.defaultSelected) ? group.defaultSelected : [group.defaultSelected])
+      .map((name) => nodeGroupNameMap.get(name) ?? name)
+      .find((name) => functionalGroupProxyNames.includes(name));
 
     functionalGroups.push({
       ...group.baseOption,
@@ -2243,17 +2274,20 @@ function validateUniqueNames(proxies, proxyGroups) {
  * 主入口：覆写机场订阅配置，生成完整 mihomo 配置
  *
  * @param {object} config 机场订阅原始配置
+ * @param {string} [profileName] 客户端传入的配置名称（Bettbox 等客户端；未传入时不影响节点组名称）
  */
-function main(config) {
+function main(config, profileName) {
   const newConfig = {};
 
   const filteredProxies = filterAndNormalizeProxies(config);
 
   const { customProxies, customProxyNames, customNodeGroup } = buildCustomGroup(filteredProxies);
 
+  const nodeGroupNameSuffix = getNodeGroupNameSuffix(profileName);
+
   const generatedNodeGroups = ruleOptionsEnable.极简国内外分流模式
     ? []
-    : buildNodeGroups(filteredProxies, customProxies);
+    : buildNodeGroups(filteredProxies, customProxies, nodeGroupNameSuffix);
 
   const {
     globalGroup,
@@ -2265,7 +2299,12 @@ function main(config) {
     ruleSetDnsPolicy,
     chainGroup,
     directGroup,
-  } = buildFunctionalGroups(filteredProxies, generatedNodeGroups, { customProxyNames, customNodeGroup });
+  } = buildFunctionalGroups(
+    filteredProxies,
+    generatedNodeGroups,
+    { customProxyNames, customNodeGroup },
+    nodeGroupNameSuffix,
+  );
 
   const { dns, hosts, proxies: mappedProxies } = buildDnsAndHostsConfig(config, filteredProxies, ruleSetDnsPolicy);
 

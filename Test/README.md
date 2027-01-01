@@ -77,6 +77,7 @@ pnpm install
   - `dns_test.yaml` 七组场景（`dnsHostsTestSubscriptions`）：case1 无本地回环仅私有 DNS；case2 本地回环 + hosts 映射（含映射到 IP）；case3 本地回环 + hosts 映射 + 私有 DNS；case4 policy 本地回环 + 私有策略；case5 psn 与 policy 双本地回环 + 私有 DNS；case6 节点域名策略部分本地回环 + 私有 DNS；case7 仅 hosts 映射
   - 分流组 DNS 策略：已启用分流组的域名规则集按 `rule-set:<规则集名>` 写入 `nameserver-policy`，值为 `foreignDns` 将代理后缀替换为对应分流组名（如 `'rule-set:google'` 对应 `['1.1.1.1#Google', 'https://dns.google/dns-query#Google']`），位置在 `rule-set:cn` 之前；遵循分流组开关，关闭该组或开启极简国内外分流模式时不写入，IP 规则集、包含直连节点的分流组与拒绝类分流组（AdBlock）不写入
 - 配置选项开关（过滤高倍率 / 隐藏手动组 / 低倍率节点 / 高倍率节点 / 家宽节点 / 分流组添加所有节点 / QUIC 屏蔽 / 关闭分流组；自动选择组开关仅 mihomo 版；地区开关缺省视为关闭；低倍率节点与高倍率节点开关相互独立）
+- 合并订阅时区分配置节点组（仅 mihomo 版）：`main(config, profileName)` 第二参数传入可选配置名称，开启 `合并订阅时区分节点组`（默认关闭）后，生成的节点组名称及“其他节点”追加 `-配置名称`（使用完整配置名称并去除首尾空白；缺省/空白/非字符串时保持原名；新版 Bettbox 提供 `BettboxContext` 时仅在 `isAggregation=true` 的合并订阅中生效），自动选择组、`默认代理`/`漏网之鱼`/`GLOBAL` 引用与分流组 `default-selected` 同步使用新名称
 - 分流组默认选中：`defaultSelected` 支持字符串或数组，取消美国等地区时 AI 组按候选顺序回退（美国 → 台湾 → 新加坡 → 日本），候选地区全部关闭后不再写 `default-selected`
 - 分流组规则顺序：额外规则（`rules` / `ipRules`，如 AI 自定义域名规则、Emby 进程规则）排在默认规则集 `RULE-SET` 规则之前
 - 分流组自定义规则集：通过 `providers` 追加额外 provider、在 `rules` 手写对应 `RULE-SET` 规则，输出到 `rule-providers` 与 `rules` 并排在默认规则之前；额外 `behavior: domain` provider 自动写入该组的 `nameserver-policy`（`rule-set:<键名>`），默认 provider 不受影响

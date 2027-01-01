@@ -877,6 +877,7 @@ Start-Process -FilePath "<python.exe>" -ArgumentList '-m','http.server','8765','
 - ⚠️ **策略组图标只认 `serviceConfigs` 里的 `icon` 字段**：只有在 `serviceConfigs`（含展开进来的 `nodeGroupConfigs` 节点策略组条目）里定义了 `icon`，Bettbox 的图形化界面才会显示该策略组的图标。`createNodeGroup` 用 `nodeGroup.icon` 生成的组对象不影响 GUI 显示；节点策略组的 `icon` 来自 `nodeGroupConfigs`，即使没有 JS 代码读取，也**不是死代码，禁止删除**。
 - **页面层级由 `Compatible_With_Bettbox.policyGroupOptions` 决定**：该数组来自 `serviceConfigs.map((svc) => svc.name)`；`nodeGroupConfigs` 除地区组外还包含低倍率 / 高倍率 / 家宽节点策略组（开关名直接用节点组名称：`低倍率节点` / `高倍率节点` / `家宽节点`），使这些开关与地区组一起显示在 Bettbox 的策略组页面，并紧随地区开关之后。只有列在其中的策略组会显示在**二级页面**；没有列进去的策略组一律显示在**三级页面**。新增/删除策略组时要同步考虑它应该出现在哪一层。
 - **concord 版不接入 Bettbox**：`concordScript.js` / `concordScriptLite.js` 不声明 `Compatible_With_Bettbox` / `policyGroupOptions` / `serviceConfigs`；策略组定义只保留 `baseGroupConfigs` 与 `functionalGroupConfigs`（另有 `nodeGroupConfigs` 用于节点匹配），`buildFunctionalGroups` 直接遍历 `functionalGroupConfigs`；`ruleOptionsEnable` 及所有分支逻辑保持不变。上述 Bettbox 字段只属于 mihomo 版（`mihomoScriptLite.js` / `mihomoScript.js`），不要加回 concord 版。
+- **Bettbox 配置名称参数**：Bettbox 调用 `main(config, profileName)` 时会把第二个参数（聚合成员为前缀/名称，普通订阅为配置显示名）传入；mihomo 版 `ruleOptionsEnable.合并订阅时区分节点组` 默认 `false`，开启且 `profileName` 为非空字符串时，节点组名称（含“其他节点”）追加 `-<profileName>`（完整配置名称，先去除首尾空白），并同步自动选择组、`默认代理`/`漏网之鱼`/`GLOBAL` 引用与分流组 `default-selected`；`profileName` 缺失/空白/非字符串时保持原名。新版 Bettbox 提供全局 `BettboxContext`（`{ isAggregation, members }`）时，仅在 `isAggregation === true` 的合并订阅中追加后缀，普通单配置不追加；未提供 `BettboxContext` 的旧版客户端按 `profileName` 是否存在判断。concord 版不接此参数，规则不变。
 
 ---
 
