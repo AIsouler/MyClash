@@ -301,6 +301,56 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     h.assertEqual(us['dialer-proxy'], '🇭🇰 HK 01', 'dialer-proxy 应同步为剥离后的名字');
   });
 
+  // ---------------- 分流组规则顺序 ----------------
+  h.section('集成测试 · 分流组规则顺序');
+  h.test('附加规则排在对应规则集 RULE-SET 规则之前', () => {
+    const out = api.main(fx.typicalSubscription());
+    const aiExtra = out.rules.indexOf('DOMAIN,cdn.usefathom.com,AI');
+    const aiRuleSet = out.rules.indexOf('RULE-SET,ai,AI');
+    h.assert(aiExtra !== -1 && aiRuleSet !== -1, 'AI 附加规则与规则集规则应同时存在');
+    h.assert(aiExtra < aiRuleSet, 'AI 附加规则应排在规则集规则之前');
+
+    const embyProcess = out.rules.indexOf('PROCESS-NAME,HillsLite.exe,Emby');
+    const embyRuleSet = out.rules.indexOf('RULE-SET,emby,Emby');
+    if (embyRuleSet !== -1) {
+      h.assert(embyProcess !== -1 && embyProcess < embyRuleSet, 'Emby 进程规则应排在规则集规则之前');
+    }
+  });
+
+  // ---------------- 分流组自定义规则集 ----------------
+  h.section('集成测试 · 分流组自定义规则集');
+  h.test('providers 追加额外规则集并在 rules 手写对应规则', () => {
+    const customApi = loadScript(scriptFile, (code) =>
+      code.replace(
+        "createFunctionalGroupConfig('Google', { ruleSetName: 'google', ipRuleSetName: 'google', icon: 'Google' })",
+        `createFunctionalGroupConfig('Google', {
+          ruleSetName: 'google',
+          ipRuleSetName: 'google',
+          icon: 'Google',
+          providers: { google_extra: createDomainRuleProvider('google-extra', 'google_extra') },
+          rules: ['RULE-SET,google_extra,Google'],
+        })`,
+      ),
+    );
+    const out = customApi.main(fx.typicalSubscription());
+    const extraProvider = out['rule-providers'].google_extra;
+    h.assert(extraProvider, '额外 provider 应输出到 rule-providers');
+    h.assert(extraProvider.url.endsWith('/geosite/google-extra.mrs'), '额外 provider 应按规则集工厂生成 url');
+    h.assertEqual(extraProvider.path, './ruleset/google_extra.mrs');
+    h.assertEqual(extraProvider.behavior, 'domain');
+    h.assertEqual(out['rule-providers'].google.path, './ruleset/google.mrs', '默认 provider 不应被改动');
+    const extraRule = out.rules.indexOf('RULE-SET,google_extra,Google');
+    const defaultRule = out.rules.indexOf('RULE-SET,google,Google');
+    h.assert(extraRule !== -1 && defaultRule !== -1, '额外规则与默认规则应同时存在');
+    h.assert(extraRule < defaultRule, '额外规则应排在默认规则之前');
+    const policy = out.dns['nameserver-policy'];
+    h.assertDeep(
+      policy['rule-set:google_extra'],
+      policy['rule-set:google'],
+      '额外 domain provider 应写入该组的 nameserver-policy',
+    );
+  });
+
   // ---------------- GLOBAL 策略组 ----------------
   h.section('集成测试 · GLOBAL 策略组');
   h.test('GLOBAL 聚合所有策略组', () => {
@@ -1194,12 +1244,24 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
       );
     }),
   );
-  h.test('关闭地区后分流组的默认选中回退', () => {
+  h.test('关闭地区后分流组的默认选中按候选顺序回退', () => {
     const aiOf = (out) => groupByName(out['proxy-groups'], 'AI');
     h.assertEqual(aiOf(api.main(fx.typicalSubscription()))['default-selected'], '美国', '默认选中美国');
     withOptions(api, { 美国: false }, () => {
       const out = api.main(fx.typicalSubscription());
-      h.assert(!('default-selected' in aiOf(out)), '美国地区关闭后不应再写默认选中');
+      h.assertEqual(aiOf(out)['default-selected'], '台湾', '美国关闭后应回退到台湾');
+    });
+    withOptions(api, { 美国: false, 台湾: false }, () => {
+      const out = api.main(fx.typicalSubscription());
+      h.assertEqual(aiOf(out)['default-selected'], '新加坡', '美国、台湾关闭后应回退到新加坡');
+    });
+    withOptions(api, { 美国: false, 台湾: false, 新加坡: false }, () => {
+      const out = api.main(fx.typicalSubscription());
+      h.assertEqual(aiOf(out)['default-selected'], '日本', '美国、台湾、新加坡关闭后应回退到日本');
+    });
+    withOptions(api, { 美国: false, 台湾: false, 新加坡: false, 日本: false }, () => {
+      const out = api.main(fx.typicalSubscription());
+      h.assert(!('default-selected' in aiOf(out)), '候选地区全部关闭后不应再写默认选中');
     });
   });
   // 韩国地区组只有全量版定义（精简版无该地区与开关），按脚本声明的地区列表决定是否注册用例

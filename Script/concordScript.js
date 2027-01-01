@@ -305,81 +305,50 @@ const ipCidrRuleProviderBase = {
   behavior: 'ipcidr',
 };
 
+/**
+ * 生成域名规则集 provider 配置（geosite）
+ *
+ * @param {string} file 规则集文件名（geosite 目录下，不含 .mrs）
+ * @param {string} [path=file] 本地缓存文件名（ruleset 目录下，不含 .mrs）
+ */
+const createDomainRuleProvider = (file, path = file) => ({
+  ...domainRuleProviderBase,
+  url: `${ruleSetBaseUrl}geosite/${file}.mrs`,
+  path: `./ruleset/${path}.mrs`,
+});
+
+/**
+ * 生成 IP 规则集 provider 配置（geoip）
+ *
+ * @param {string} file 规则集文件名（geoip 目录下，不含 .mrs）
+ * @param {string} [path=`${file}_ip`] 本地缓存文件名（ruleset 目录下，不含 .mrs）
+ */
+const createIpRuleProvider = (file, path = `${file}_ip`) => ({
+  ...ipCidrRuleProviderBase,
+  url: `${ruleSetBaseUrl}geoip/${file}.mrs`,
+  path: `./ruleset/${path}.mrs`,
+});
+
 // 定义基础 Rule Providers
 const baseRuleProviders = {
   // --- 直连规则集 ---
-
-  private: {
-    ...domainRuleProviderBase,
-    url: `${ruleSetBaseUrl}geosite/private.mrs`,
-    path: './ruleset/private.mrs',
-  },
-  private_ip: {
-    ...ipCidrRuleProviderBase,
-    url: `${ruleSetBaseUrl}geoip/private.mrs`,
-    path: './ruleset/private_ip.mrs',
-  },
-  games_cn: {
-    ...domainRuleProviderBase,
-    url: `${ruleSetBaseUrl}geosite/category-games@cn.mrs`,
-    path: './ruleset/category-games@cn.mrs',
-  },
-  games_download_cn: {
-    ...domainRuleProviderBase,
-    url: `${ruleSetBaseUrl}geosite/category-game-platforms-download@cn.mrs`,
-    path: './ruleset/category-game-platforms-download@cn.mrs',
-  },
-  synology: {
-    ...domainRuleProviderBase,
-    url: `${ruleSetBaseUrl}geosite/synology.mrs`,
-    path: './ruleset/synology.mrs',
-  },
-  nvidia_cn: {
-    ...domainRuleProviderBase,
-    url: `${ruleSetBaseUrl}geosite/nvidia@cn.mrs`,
-    path: './ruleset/nvidia@cn.mrs',
-  },
-  apple_cn: {
-    ...domainRuleProviderBase,
-    url: `${ruleSetBaseUrl}geosite/apple@cn.mrs`,
-    path: './ruleset/apple@cn.mrs',
-  },
-  microsoft_cn: {
-    ...domainRuleProviderBase,
-    url: `${ruleSetBaseUrl}geosite/microsoft@cn.mrs`,
-    path: './ruleset/microsoft@cn.mrs',
-  },
-  'geolocation-cn': {
-    ...domainRuleProviderBase,
-    url: `${ruleSetBaseUrl}geosite/geolocation-cn.mrs`,
-    path: './ruleset/geolocation-cn.mrs',
-  },
-  cn_ip: {
-    ...ipCidrRuleProviderBase,
-    url: `${ruleSetBaseUrl}geoip/cn.mrs`,
-    path: './ruleset/cn_ip.mrs',
-  },
+  private: createDomainRuleProvider('private'),
+  private_ip: createIpRuleProvider('private'),
+  games_cn: createDomainRuleProvider('category-games@cn'),
+  games_download_cn: createDomainRuleProvider('category-game-platforms-download@cn'),
+  synology: createDomainRuleProvider('synology'),
+  nvidia_cn: createDomainRuleProvider('nvidia@cn'),
+  apple_cn: createDomainRuleProvider('apple@cn'),
+  microsoft_cn: createDomainRuleProvider('microsoft@cn'),
+  'geolocation-cn': createDomainRuleProvider('geolocation-cn'),
+  cn_ip: createIpRuleProvider('cn'),
 
   // --- 代理规则集 ---
-
-  'geolocation-!cn': {
-    ...domainRuleProviderBase,
-    url: `${ruleSetBaseUrl}geosite/geolocation-!cn.mrs`,
-    path: './ruleset/geolocation-!cn.mrs',
-  },
+  'geolocation-!cn': createDomainRuleProvider('geolocation-!cn'),
 
   // --- 其他规则集 ---
-
-  fakeip_filter: {
-    ...domainRuleProviderBase,
-    url: `${ruleSetBaseUrl}geosite/fakeip-filter.mrs`,
-    path: './ruleset/fakeip-filter.mrs',
-  },
-  cn: {
-    ...domainRuleProviderBase,
-    url: `${ruleSetBaseUrl}geosite/cn.mrs`,
-    path: './ruleset/cn.mrs',
-  },
+  fakeip_filter: createDomainRuleProvider('fakeip-filter'),
+  cn: createDomainRuleProvider('cn'),
 };
 
 // 策略组公共配置
@@ -422,255 +391,105 @@ const baseGroupConfigs = [
   },
 ];
 
+/**
+ * 生成常规分流组配置：只补全重复样板，其余字段原样透传。
+ * - 声明 ruleSetName 时生成域名规则集 provider：provider 键名、本地缓存名与 `RULE-SET,<ruleSetName>,<name>` 引用名均为 ruleSetName，
+ *   远端 geosite 文件名默认同 ruleSetName，可由 remoteFile 指定；
+ * - 声明 ipRuleSetName 时生成 `${ipRuleSetName}_ip` provider 与对应 IP RULE-SET 规则：provider 键名、本地缓存名与引用名均为 `${ipRuleSetName}_ip`，
+ *   远端 geoip 文件名默认同 ipRuleSetName，可由 ipRemoteFile 指定；
+ * - 额外 provider 通过 providers 传入：并入默认 provider 之后（同键整对象替换，不做字段级合并），其规则需在 rules / ipRules 中手写；
+ * - 额外规则通过 rules / ipRules 传入：原样排在默认 RULE-SET 规则之前；
+ * - 需要完全自定义的分组可直接写原生配置对象，与工厂调用混排在 functionalGroupConfigs 中。
+ *
+ * @param {string} name 策略组名称
+ * @param {object} options 分流策略组配置项
+ * @param {string} options.icon 图标文件名（不含目录前缀与 .svg 后缀）
+ * @param {string} [options.ruleSetName] 默认域名规则集名称（同时作为 provider 键名、本地缓存名与 RULE-SET 引用名）
+ * @param {string} [options.remoteFile=options.ruleSetName] 默认域名规则集的远端 geosite 文件名（与 ruleSetName 不同时指定）
+ * @param {string} [options.ipRuleSetName] 默认 IP 规则集名称（provider 键名、本地缓存名与 RULE-SET 引用名自动加 `_ip` 后缀）
+ * @param {string} [options.ipRemoteFile=options.ipRuleSetName] 默认 IP 规则集的远端 geoip 文件名（与 ipRuleSetName 不同时指定）
+ * @param {boolean} [options.direct=false] 是否为直连分流组
+ * @param {boolean} [options.reject=false] 是否为拒绝分流组
+ * @param {boolean} [options.priority=false] 是否作为优先规则
+ * @param {string|string[]} [options.defaultSelected] 默认选中项；数组时按顺序取第一个可用项
+ * @param {object} [options.providers] 额外 provider 映射，并入默认 provider 之后（同键整对象替换）
+ * @param {string[]} [options.rules] 额外规则，排在默认域名 RULE-SET 规则之前
+ * @param {string[]} [options.ipRules] 额外 IP 规则，排在默认 IP RULE-SET 规则之前
+ */
+function createFunctionalGroupConfig(name, options) {
+  const {
+    icon,
+    ruleSetName,
+    remoteFile = ruleSetName,
+    ipRuleSetName,
+    ipRemoteFile = ipRuleSetName,
+    direct,
+    reject,
+    priority,
+    defaultSelected,
+    providers = {},
+    rules = [],
+    ipRules = [],
+  } = options;
+  const defaultProviders = {
+    ...(ruleSetName && { [ruleSetName]: createDomainRuleProvider(remoteFile, ruleSetName) }),
+    ...(ipRuleSetName && {
+      [`${ipRuleSetName}_ip`]: createIpRuleProvider(ipRemoteFile, `${ipRuleSetName}_ip`),
+    }),
+  };
+  const finalRules = [...rules, ...(ruleSetName ? [`RULE-SET,${ruleSetName},${name}`] : [])];
+  const finalIpRules = [...ipRules, ...(ipRuleSetName ? [`RULE-SET,${ipRuleSetName}_ip,${name}`] : [])];
+
+  return {
+    name,
+    baseOption: selectBaseOption,
+    ...(direct && { direct: true }),
+    ...(reject && { reject: true }),
+    ...(priority && { priority: true }),
+    ...(defaultSelected !== undefined && { defaultSelected }),
+    providers: { ...defaultProviders, ...providers },
+    icon: `${iconBaseUrl}${icon}.svg`,
+    rules: finalRules,
+    ...(finalIpRules.length > 0 && { ipRules: finalIpRules }),
+  };
+}
+
 // 定义分流策略组配置
 const functionalGroupConfigs = [
-  {
-    name: 'FCM',
-    baseOption: selectBaseOption,
+  createFunctionalGroupConfig('FCM', { ruleSetName: 'googlefcm', icon: 'Fcm', direct: true, defaultSelected: '直连' }),
+  createFunctionalGroupConfig('YouTube', { ruleSetName: 'youtube', icon: 'YouTube' }),
+  createFunctionalGroupConfig('Google', { ruleSetName: 'google', ipRuleSetName: 'google', icon: 'Google' }),
+  createFunctionalGroupConfig('AI', {
+    ruleSetName: 'ai',
+    remoteFile: 'category-ai-!cn',
+    icon: 'OpenAI',
+    defaultSelected: ['美国', '台湾', '新加坡', '日本'],
+    rules: ['DOMAIN,cdn.usefathom.com,AI', 'DOMAIN-SUFFIX,intercom.io,AI', 'DOMAIN-SUFFIX,intercomcdn.com,AI'],
+  }),
+  createFunctionalGroupConfig('GitHub', { ruleSetName: 'github', icon: 'GitHub' }),
+  createFunctionalGroupConfig('Microsoft', {
+    ruleSetName: 'microsoft',
+    ipRuleSetName: 'microsoft',
+    icon: 'Microsoft',
     direct: true,
-    defaultSelected: '直连',
-    providers: {
-      googlefcm: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/googlefcm.mrs`,
-        path: './ruleset/googlefcm.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Fcm.svg`,
-    rules: ['RULE-SET,googlefcm,FCM'],
-  },
-  {
-    name: 'YouTube',
-    baseOption: selectBaseOption,
-    providers: {
-      youtube: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/youtube.mrs`,
-        path: './ruleset/youtube.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}YouTube.svg`,
-    rules: ['RULE-SET,youtube,YouTube'],
-  },
-  {
-    name: 'Google',
-    baseOption: selectBaseOption,
-    providers: {
-      google: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/google.mrs`,
-        path: './ruleset/google.mrs',
-      },
-      google_ip: {
-        ...ipCidrRuleProviderBase,
-        url: `${ruleSetBaseUrl}geoip/google.mrs`,
-        path: './ruleset/google_ip.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Google.svg`,
-    rules: ['RULE-SET,google,Google'],
-    ipRules: ['RULE-SET,google_ip,Google'],
-  },
-  {
-    name: 'AI',
-    baseOption: selectBaseOption,
-    defaultSelected: '美国',
-    providers: {
-      ai: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/category-ai-!cn.mrs`,
-        path: './ruleset/ai.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}OpenAI.svg`,
-    rules: [
-      'RULE-SET,ai,AI',
-      'DOMAIN,cdn.usefathom.com,AI',
-      'DOMAIN-SUFFIX,intercom.io,AI',
-      'DOMAIN-SUFFIX,intercomcdn.com,AI',
-    ],
-  },
-  {
-    name: 'GitHub',
-    baseOption: selectBaseOption,
-    providers: {
-      github: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/github.mrs`,
-        path: './ruleset/github.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}GitHub.svg`,
-    rules: ['RULE-SET,github,GitHub'],
-  },
-  {
-    name: 'Microsoft',
-    baseOption: selectBaseOption,
-    direct: true,
-    providers: {
-      microsoft: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/microsoft.mrs`,
-        path: './ruleset/microsoft.mrs',
-      },
-      microsoft_ip: {
-        ...ipCidrRuleProviderBase,
-        url: `${ruleSetBaseUrl}geoip/microsoft.mrs`,
-        path: './ruleset/microsoft_ip.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Microsoft.svg`,
-    rules: ['RULE-SET,microsoft,Microsoft'],
-    ipRules: ['RULE-SET,microsoft_ip,Microsoft'],
-  },
-  {
-    name: 'Apple',
-    baseOption: selectBaseOption,
-    direct: true,
-    providers: {
-      apple: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/apple.mrs`,
-        path: './ruleset/apple.mrs',
-      },
-      apple_ip: {
-        ...ipCidrRuleProviderBase,
-        url: `${ruleSetBaseUrl}geoip/apple.mrs`,
-        path: './ruleset/apple_ip.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Apple.svg`,
-    rules: ['RULE-SET,apple,Apple'],
-    ipRules: ['RULE-SET,apple_ip,Apple'],
-  },
-  {
-    name: 'Telegram',
-    baseOption: selectBaseOption,
-    providers: {
-      telegram: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/telegram.mrs`,
-        path: './ruleset/telegram.mrs',
-      },
-      telegram_ip: {
-        ...ipCidrRuleProviderBase,
-        url: `${ruleSetBaseUrl}geoip/telegram.mrs`,
-        path: './ruleset/telegram_ip.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Telegram.svg`,
-    rules: ['RULE-SET,telegram,Telegram'],
-    ipRules: ['RULE-SET,telegram_ip,Telegram'],
-  },
-  {
-    name: 'Steam',
-    baseOption: selectBaseOption,
-    direct: true,
-    providers: {
-      steam: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/steam.mrs`,
-        path: './ruleset/steam.mrs',
-      },
-      steam_ip: {
-        ...ipCidrRuleProviderBase,
-        url: `${ruleSetBaseUrl}geoip/steam.mrs`,
-        path: './ruleset/steam_ip.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Steam.svg`,
-    rules: ['RULE-SET,steam,Steam'],
-    ipRules: ['RULE-SET,steam_ip,Steam'],
-  },
-  {
-    name: 'TikTok',
-    baseOption: selectBaseOption,
+  }),
+  createFunctionalGroupConfig('Apple', { ruleSetName: 'apple', ipRuleSetName: 'apple', icon: 'Apple', direct: true }),
+  createFunctionalGroupConfig('Telegram', { ruleSetName: 'telegram', ipRuleSetName: 'telegram', icon: 'Telegram' }),
+  createFunctionalGroupConfig('Steam', { ruleSetName: 'steam', ipRuleSetName: 'steam', icon: 'Steam', direct: true }),
+  createFunctionalGroupConfig('TikTok', {
+    ruleSetName: 'tiktok',
+    ipRuleSetName: 'tiktok',
+    icon: 'TikTok',
     defaultSelected: '日本',
-    providers: {
-      tiktok: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/tiktok.mrs`,
-        path: './ruleset/tiktok.mrs',
-      },
-      tiktok_ip: {
-        ...ipCidrRuleProviderBase,
-        url: `${ruleSetBaseUrl}geoip/tiktok.mrs`,
-        path: './ruleset/tiktok_ip.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}TikTok.svg`,
-    rules: ['RULE-SET,tiktok,TikTok'],
-    ipRules: ['RULE-SET,tiktok_ip,TikTok'],
-  },
-  {
-    name: 'Twitter',
-    baseOption: selectBaseOption,
-    providers: {
-      twitter: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/twitter.mrs`,
-        path: './ruleset/twitter.mrs',
-      },
-      twitter_ip: {
-        ...ipCidrRuleProviderBase,
-        url: `${ruleSetBaseUrl}geoip/twitter.mrs`,
-        path: './ruleset/twitter_ip.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Twitter.svg`,
-    rules: ['RULE-SET,twitter,Twitter'],
-    ipRules: ['RULE-SET,twitter_ip,Twitter'],
-  },
-  {
-    name: 'Meta',
-    baseOption: selectBaseOption,
-    providers: {
-      meta: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/meta.mrs`,
-        path: './ruleset/meta.mrs',
-      },
-      facebook_ip: {
-        ...ipCidrRuleProviderBase,
-        url: `${ruleSetBaseUrl}geoip/facebook.mrs`,
-        path: './ruleset/facebook_ip.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Meta.svg`,
-    rules: ['RULE-SET,meta,Meta'],
-    ipRules: ['RULE-SET,facebook_ip,Meta'],
-  },
-  {
-    name: 'Netflix',
-    baseOption: selectBaseOption,
-    providers: {
-      netflix: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/netflix.mrs`,
-        path: './ruleset/netflix.mrs',
-      },
-      netflix_ip: {
-        ...ipCidrRuleProviderBase,
-        url: `${ruleSetBaseUrl}geoip/netflix.mrs`,
-        path: './ruleset/netflix_ip.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Netflix.svg`,
-    rules: ['RULE-SET,netflix,Netflix'],
-    ipRules: ['RULE-SET,netflix_ip,Netflix'],
-  },
-  {
-    name: 'Emby',
-    baseOption: selectBaseOption,
+  }),
+  createFunctionalGroupConfig('Twitter', { ruleSetName: 'twitter', ipRuleSetName: 'twitter', icon: 'Twitter' }),
+  createFunctionalGroupConfig('Meta', { ruleSetName: 'meta', ipRuleSetName: 'facebook', icon: 'Meta' }),
+  createFunctionalGroupConfig('Netflix', { ruleSetName: 'netflix', ipRuleSetName: 'netflix', icon: 'Netflix' }),
+  createFunctionalGroupConfig('Emby', {
+    ruleSetName: 'emby',
+    remoteFile: 'category-emby',
+    icon: 'Emby',
     direct: true,
-    providers: {
-      emby: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/category-emby.mrs`,
-        path: './ruleset/emby.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Emby.svg`,
     rules: [
       'PROCESS-NAME,com.mountains.hills,Emby',
       'PROCESS-NAME,com.hamhub.app,Emby',
@@ -682,160 +501,42 @@ const functionalGroupConfigs = [
       'PROCESS-NAME,com.yumilo.player,Emby',
       'PROCESS-NAME,HillsLite.exe,Emby',
       'PROCESS-NAME,HillsPlayer.exe,Emby',
-      'RULE-SET,emby,Emby',
     ],
-  },
-  {
-    name: 'Spotify',
-    baseOption: selectBaseOption,
+  }),
+  createFunctionalGroupConfig('Spotify', {
+    ruleSetName: 'spotify',
+    ipRuleSetName: 'spotify',
+    icon: 'Spotify',
     direct: true,
-    providers: {
-      spotify: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/spotify.mrs`,
-        path: './ruleset/spotify.mrs',
-      },
-      spotify_ip: {
-        ...ipCidrRuleProviderBase,
-        url: `${ruleSetBaseUrl}geoip/spotify.mrs`,
-        path: './ruleset/spotify_ip.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Spotify.svg`,
-    rules: ['RULE-SET,spotify,Spotify'],
-    ipRules: ['RULE-SET,spotify_ip,Spotify'],
-  },
-  {
-    name: 'Cloudflare',
-    baseOption: selectBaseOption,
-    providers: {
-      cloudflare: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/cloudflare.mrs`,
-        path: './ruleset/cloudflare.mrs',
-      },
-      cloudflare_ip: {
-        ...ipCidrRuleProviderBase,
-        url: `${ruleSetBaseUrl}geoip/cloudflare.mrs`,
-        path: './ruleset/cloudflare_ip.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Cloudflare.svg`,
-    rules: ['RULE-SET,cloudflare,Cloudflare'],
-    ipRules: ['RULE-SET,cloudflare_ip,Cloudflare'],
-  },
-  {
-    name: 'Reddit',
-    baseOption: selectBaseOption,
-    providers: {
-      reddit: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/reddit.mrs`,
-        path: './ruleset/reddit.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Reddit.svg`,
-    rules: ['RULE-SET,reddit,Reddit'],
-  },
-  {
-    name: 'Line',
-    baseOption: selectBaseOption,
-    providers: {
-      line: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/line.mrs`,
-        path: './ruleset/line.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Line.svg`,
-    rules: ['RULE-SET,line,Line'],
-  },
-  {
-    name: 'PikPak',
-    baseOption: selectBaseOption,
-    direct: true,
-    providers: {
-      pikpak: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/pikpak.mrs`,
-        path: './ruleset/pikpak.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}PikPak.svg`,
-    rules: ['RULE-SET,pikpak,PikPak'],
-  },
-  {
-    name: 'Crypto',
-    baseOption: selectBaseOption,
+  }),
+  createFunctionalGroupConfig('Cloudflare', {
+    ruleSetName: 'cloudflare',
+    ipRuleSetName: 'cloudflare',
+    icon: 'Cloudflare',
+  }),
+  createFunctionalGroupConfig('Reddit', { ruleSetName: 'reddit', icon: 'Reddit' }),
+  createFunctionalGroupConfig('Line', { ruleSetName: 'line', icon: 'Line' }),
+  createFunctionalGroupConfig('PikPak', { ruleSetName: 'pikpak', icon: 'PikPak', direct: true }),
+  createFunctionalGroupConfig('Crypto', {
+    ruleSetName: 'cryptocurrency',
+    remoteFile: 'category-cryptocurrency',
+    icon: 'Bitcoin',
     defaultSelected: '日本',
-    providers: {
-      cryptocurrency: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/category-cryptocurrency.mrs`,
-        path: './ruleset/cryptocurrency.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Bitcoin.svg`,
-    rules: ['RULE-SET,cryptocurrency,Crypto'],
-  },
-  {
-    name: 'PayPal',
-    baseOption: selectBaseOption,
-    defaultSelected: '美国',
-    providers: {
-      paypal: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/paypal.mrs`,
-        path: './ruleset/paypal.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}PayPal.svg`,
-    rules: ['RULE-SET,paypal,PayPal'],
-  },
-  {
-    name: 'EHentai',
-    baseOption: selectBaseOption,
+  }),
+  createFunctionalGroupConfig('PayPal', { ruleSetName: 'paypal', icon: 'PayPal', defaultSelected: '美国' }),
+  createFunctionalGroupConfig('EHentai', {
+    ruleSetName: 'ehentai',
+    icon: 'EHentai',
     direct: true,
     defaultSelected: '美国',
-    providers: {
-      ehentai: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/ehentai.mrs`,
-        path: './ruleset/ehentai.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}EHentai.svg`,
-    rules: ['RULE-SET,ehentai,EHentai'],
-  },
-  {
-    name: 'Patreon',
-    baseOption: selectBaseOption,
-    defaultSelected: '香港',
-    providers: {
-      patreon: {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/patreon.mrs`,
-        path: './ruleset/patreon.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}Patreon.svg`,
-    rules: ['RULE-SET,patreon,Patreon'],
-  },
-  {
-    name: 'AdBlock',
-    baseOption: selectBaseOption,
+  }),
+  createFunctionalGroupConfig('Patreon', { ruleSetName: 'patreon', icon: 'Patreon', defaultSelected: '香港' }),
+  createFunctionalGroupConfig('AdBlock', {
+    ruleSetName: 'category-ads',
+    icon: 'AdBlock',
     reject: true,
     priority: true,
-    providers: {
-      'category-ads': {
-        ...domainRuleProviderBase,
-        url: `${ruleSetBaseUrl}geosite/category-ads.mrs`,
-        path: './ruleset/category-ads.mrs',
-      },
-    },
-    icon: `${iconBaseUrl}AdBlock.svg`,
-    rules: ['RULE-SET,category-ads,AdBlock'],
-  },
+  }),
 ];
 
 // ---节点过滤、重命名及验证---
@@ -843,12 +544,14 @@ const functionalGroupConfigs = [
 /**
  * 零宽/不可见字符：部分机场会在节点名中逐字符插入这类字符（如 H\u200BK），会打断地区、倍率等正则匹配。
  *
- * 刻意排除两类「有语义」的字符，避免误伤：
+ * 使用 Unicode 属性匹配全部 Default_Ignorable_Code_Point，并刻意排除三类「有语义」的字符，避免误伤：
  * - U+200C / U+200D（ZWNJ / ZWJ）：参与连字与 emoji 组合，删掉会改变字形；
- * - U+FE00–U+FE0F 及 U+E0100–U+E01EF（变体选择符）：控制 emoji 呈现方式。
- * 其余零宽/不可见字符不含任何语义，只用于干扰匹配，匹配与输出节点名时均会剥离。
+ * - U+FE00–U+FE0F 及 U+E0100–U+E01EF（变体选择符）：控制 emoji 呈现方式；
+ * - U+E0020–U+E007F（标签字符）：用于英格兰等地区旗帜的 emoji 标签序列。
+ * 其余不可见字符不含任何语义，只用于干扰匹配，匹配与输出节点名时均会剥离。
  */
-const invisibleCharsRegex = /[\u00AD\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u115F\u1160\u3164\uFFA0]/g;
+const invisibleCharsRegex =
+  /[\p{Default_Ignorable_Code_Point}--[\u200C\u200D\uFE00-\uFE0F\u{E0020}-\u{E007F}\u{E0100}-\u{E01EF}]]/gv;
 
 /**
  * 剥离节点名中的零宽/不可见字符：用于正则匹配，也用于输出前标准化节点名
@@ -1328,9 +1031,9 @@ function buildFunctionalGroups(filteredProxies, generatedNodeGroups, customInfo)
           ...(group.direct ? ['直连'] : []),
         ];
 
-    const defaultSelected = functionalGroupProxyNames.includes(group.defaultSelected)
-      ? group.defaultSelected
-      : undefined;
+    const defaultSelected = (
+      Array.isArray(group.defaultSelected) ? group.defaultSelected : [group.defaultSelected]
+    ).find((name) => functionalGroupProxyNames.includes(name));
 
     functionalGroups.push({
       ...group.baseOption,

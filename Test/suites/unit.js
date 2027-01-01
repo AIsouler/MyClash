@@ -5,8 +5,8 @@ const { withOptions } = require('../lib/options');
 /**
  * 纯函数单元测试，四个脚本共用。
  * 覆盖：matchDomainPattern / getMatchedNodeGroups / toMatchableName / normalizeProxyName /
- *      buildCustomGroup / fixDialerProxy / applyHostsToProxies / stripDnsSuffix / isIpAddress /
- *      isLoopbackHost / shouldFilterDns / simplifyDomainPolicy
+ *      createFunctionalGroupConfig / buildCustomGroup / fixDialerProxy / applyHostsToProxies / stripDnsSuffix /
+ *      isIpAddress / isLoopbackHost / shouldFilterDns / simplifyDomainPolicy
  *
  * @param {object} h 测试执行器（Harness 实例）
  * @param {object} api 已加载脚本导出的符号集合
@@ -132,10 +132,20 @@ function runUnitTests(h, api) {
   h.test('剥离谚文填充符与 BOM', () =>
     h.assertEqual(api.toMatchableName('\uFEFF\u3164HK\uFFA0 \u115F0\u11601'), 'HK 01'),
   );
+  h.test('剥离其他 Unicode 默认可忽略字符', () =>
+    h.assertEqual(api.toMatchableName('H\u034F\u061CK\u180B \u2065J\uFFF0P 01'), 'HK JP 01'),
+  );
   h.test('保留 ZWJ / ZWNJ（emoji 组合与连字语义）', () =>
     h.assertEqual(api.toMatchableName('H\u200CK\u200DJ'), 'H\u200CK\u200DJ'),
   );
-  h.test('保留变体选择符（emoji 呈现语义）', () => h.assertEqual(api.toMatchableName('❤\uFE0F HK'), '❤\uFE0F HK'));
+  h.test('保留变体选择符（emoji 呈现语义）', () => {
+    h.assertEqual(api.toMatchableName('❤\uFE0F HK'), '❤\uFE0F HK');
+    h.assertEqual(api.toMatchableName('A\u{E0100}B'), 'A\u{E0100}B');
+  });
+  h.test('保留标签字符（地区旗帜 emoji 标签序列）', () => {
+    const england = '🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
+    h.assertEqual(api.toMatchableName(england), england);
+  });
   h.test('正常名称与中文国旗保持不变', () => {
     h.assertEqual(api.toMatchableName('🇭🇰 香港 01'), '🇭🇰 香港 01');
     h.assertEqual(api.toMatchableName('HK 01'), 'HK 01');
@@ -155,6 +165,112 @@ function runUnitTests(h, api) {
   h.test('仅含国旗 → 只保留国旗，不留尾随空格', () => {
     h.assertEqual(api.normalizeProxyName({ name: '🇭🇰' }).name, '🇭🇰');
     h.assertEqual(api.normalizeProxyName({ name: '🇭🇰  ' }).name, '🇭🇰');
+  });
+
+  h.section('单元测试 · createFunctionalGroupConfig（分流策略组配置工厂）');
+  h.test('仅补全样板：默认 provider、RULE-SET 规则与图标', () => {
+    const group = api.createFunctionalGroupConfig('Demo', {
+      ruleSetName: 'demo',
+      remoteFile: 'category-demo',
+      ipRuleSetName: 'demoip',
+      icon: 'Demo',
+      direct: true,
+      defaultSelected: ['美国', '台湾'],
+    });
+    h.assertEqual(group.name, 'Demo');
+    h.assertEqual(group.baseOption.type, 'select');
+    h.assertEqual(group.icon.endsWith('/Demo.svg'), true, '图标应拼接前缀与后缀');
+    h.assertEqual(group.direct, true);
+    h.assert(!('reject' in group) && !('priority' in group), '未声明的开关不应输出');
+    h.assertDeep(group.defaultSelected, ['美国', '台湾']);
+    h.assertEqual(group.providers.demo.url.endsWith('/geosite/category-demo.mrs'), true, '远端文件按 remoteFile 生成');
+    h.assertEqual(group.providers.demo.path, './ruleset/demo.mrs', '本地缓存名按 ruleSetName 生成');
+    h.assertEqual(group.providers.demo.behavior, 'domain');
+    h.assertEqual(group.providers.demo.format, 'mrs');
+    h.assertEqual(group.providers.demoip_ip.url.endsWith('/geoip/demoip.mrs'), true);
+    h.assertEqual(group.providers.demoip_ip.path, './ruleset/demoip_ip.mrs');
+    h.assertEqual(group.providers.demoip_ip.behavior, 'ipcidr');
+    if (api.Compatible_With_Bettbox) {
+      h.assertEqual(group.providers.demo['path-in-bundle'], 'geo/geosite/category-demo.mrs');
+      h.assertEqual(group.providers.demoip_ip['path-in-bundle'], 'geo/geoip/demoip.mrs');
+    } else {
+      h.assert(!('path-in-bundle' in group.providers.demo), 'Concord 版不应带 path-in-bundle');
+      h.assert(!('path-in-bundle' in group.providers.demoip_ip), 'Concord 版不应带 path-in-bundle');
+    }
+    h.assertDeep(group.rules, ['RULE-SET,demo,Demo']);
+    h.assertDeep(group.ipRules, ['RULE-SET,demoip_ip,Demo']);
+  });
+  h.test('额外规则排在默认 RULE-SET 规则之前', () => {
+    const group = api.createFunctionalGroupConfig('Demo', {
+      ruleSetName: 'demo',
+      ipRuleSetName: 'demoip',
+      icon: 'Demo',
+      rules: ['DOMAIN,extra.example.com,Demo'],
+      ipRules: ['IP-CIDR,10.0.0.0/8,Demo'],
+    });
+    h.assertDeep(group.rules, ['DOMAIN,extra.example.com,Demo', 'RULE-SET,demo,Demo']);
+    h.assertDeep(group.ipRules, ['IP-CIDR,10.0.0.0/8,Demo', 'RULE-SET,demoip_ip,Demo']);
+  });
+  h.test('providers 追加额外规则集，同键整对象替换默认 provider', () => {
+    const extraProvider = {
+      type: 'http',
+      format: 'mrs',
+      interval: 3600,
+      behavior: 'domain',
+      url: 'https://rules.example.com/geosite/demo-extra.mrs',
+      path: './ruleset/demo_extra.mrs',
+    };
+    const replaced = {
+      type: 'http',
+      format: 'mrs',
+      interval: 7200,
+      behavior: 'domain',
+      url: 'https://rules.example.com/geosite/demo-alt.mrs',
+      path: './ruleset/demo-alt.mrs',
+    };
+    const group = api.createFunctionalGroupConfig('Demo', {
+      ruleSetName: 'demo',
+      icon: 'Demo',
+      providers: { demo_extra: extraProvider, demo: replaced },
+      rules: ['RULE-SET,demo_extra,Demo'],
+    });
+    h.assertDeep(group.providers.demo_extra, extraProvider, '额外 provider 应原样并入');
+    h.assertEqual(group.providers.demo.interval, 7200, '同键应整对象替换默认 provider');
+    h.assertEqual(group.providers.demo.path, './ruleset/demo-alt.mrs');
+    h.assert(!('path-in-bundle' in group.providers.demo), '同键替换不继承默认字段');
+    h.assertDeep(group.rules, ['RULE-SET,demo_extra,Demo', 'RULE-SET,demo,Demo']);
+  });
+  h.test('未声明 ruleSetName 时仅输出显式传入的 providers 与规则', () => {
+    const onlyProvider = { type: 'http', format: 'mrs', interval: 86400, behavior: 'ipcidr', url: 'u', path: 'p' };
+    const group = api.createFunctionalGroupConfig('Custom', {
+      icon: 'Custom',
+      providers: { only_ip: onlyProvider },
+      rules: ['RULE-SET,only_ip,Custom'],
+    });
+    h.assertDeep(group.providers, { only_ip: onlyProvider });
+    h.assertDeep(group.rules, ['RULE-SET,only_ip,Custom']);
+    h.assert(!('ipRules' in group), '无默认与额外 IP 规则时不输出 ipRules');
+  });
+
+  h.test('ipRemoteFile 仅覆盖 IP 远端文件名，本地键名仍按 ipRuleSetName 生成', () => {
+    const group = api.createFunctionalGroupConfig('Demo', {
+      ruleSetName: 'demo',
+      ipRuleSetName: 'meta',
+      ipRemoteFile: 'facebook-ip',
+      icon: 'Demo',
+    });
+    const ipProvider = group.providers.meta_ip;
+    h.assert(ipProvider, '键名应为 `${ipRuleSetName}_ip`');
+    h.assert(ipProvider.url.endsWith('/geoip/facebook-ip.mrs'), '远端地址应按 ipRemoteFile 生成');
+    h.assertEqual(ipProvider.path, './ruleset/meta_ip.mrs', '本地缓存名仍按 ipRuleSetName 生成');
+    h.assertEqual(ipProvider.behavior, 'ipcidr');
+    h.assert(!('facebook-ip_ip' in group.providers), '不应按远端文件名派生键名');
+    if (api.Compatible_With_Bettbox) {
+      h.assertEqual(ipProvider['path-in-bundle'], 'geo/geoip/facebook-ip.mrs', 'path-in-bundle 应按 ipRemoteFile 生成');
+    } else {
+      h.assert(!('path-in-bundle' in ipProvider), 'Concord 版不应带 path-in-bundle');
+    }
+    h.assertDeep(group.ipRules, ['RULE-SET,meta_ip,Demo']);
   });
 
   h.section('单元测试 · buildCustomGroup（自定义节点组）');
