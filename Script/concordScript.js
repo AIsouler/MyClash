@@ -714,9 +714,15 @@ const functionalGroupConfigs = [
         url: `${ruleSetBaseUrl}geosite/cloudflare.mrs`,
         path: './ruleset/cloudflare.mrs',
       },
+      cloudflare_ip: {
+        ...ipCidrRuleProviderBase,
+        url: `${ruleSetBaseUrl}geoip/cloudflare.mrs`,
+        path: './ruleset/cloudflare_ip.mrs',
+      },
     },
     icon: `${iconBaseUrl}Cloudflare.svg`,
     rules: ['RULE-SET,cloudflare,Cloudflare'],
+    ipRules: ['RULE-SET,cloudflare_ip,Cloudflare'],
   },
   {
     name: 'Reddit',
