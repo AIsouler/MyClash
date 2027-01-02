@@ -279,6 +279,51 @@ function runIntegrationTests(h, api, fx, loadScript, script) {
     h.assertEqual(hkGroup.proxies.filter((x) => x === '🇭🇰 香港 A').length, 1, '地区组内不应出现重复节点');
   });
 
+  h.test('内容相同但名称不同的节点按指纹去重，仅保留首个并同步 dialer-proxy 引用', () => {
+    const cfg = fx.minimalSubscription();
+    // 与已有 '🇯🇵 日本 B' 内容完全相同，仅名称不同且对象键顺序不同
+    cfg.proxies.push({
+      server: 'b.example.com',
+      port: 443,
+      password: 'x',
+      cipher: 'aes-256-gcm',
+      type: 'ss',
+      name: '日本 B 副本',
+    });
+    // 仅 server 不同，不应被指纹去重
+    cfg.proxies.push({
+      name: '🇯🇵 日本 E',
+      type: 'ss',
+      server: 'e2.example.com',
+      port: 443,
+      cipher: 'aes-256-gcm',
+      password: 'x',
+    });
+    // dialer-proxy 指向被去重的副本，应重定向到保留下来的首个节点
+    cfg.proxies.push({
+      name: '🇯🇵 日本 F',
+      type: 'ss',
+      server: 'f2.example.com',
+      port: 443,
+      cipher: 'aes-256-gcm',
+      password: 'x',
+      'dialer-proxy': '日本 B 副本',
+    });
+    const out = api.main(cfg);
+    const n = proxyNames(out.proxies);
+    h.assert(n.includes('🇯🇵 日本 B'), '应保留首个出现的节点');
+    h.assert(!n.includes('🇯🇵 日本 B 副本'), '内容相同的后出现节点应被去除');
+    h.assert(n.includes('🇯🇵 日本 E'), '仅 server 不同的节点不应被去重');
+    h.assertEqual(
+      out.proxies.find((p) => p.name === '🇯🇵 日本 F')['dialer-proxy'],
+      '🇯🇵 日本 B',
+      '被去重节点的 dialer-proxy 引用应指向保留节点',
+    );
+    const jpGroup = groupByName(out['proxy-groups'], '日本');
+    h.assertEqual(jpGroup.proxies.filter((x) => x === '🇯🇵 日本 B').length, 1, '地区组内不应出现重复节点');
+    h.assert(!jpGroup.proxies.includes('🇯🇵 日本 B 副本'), '地区组不应包含被指纹去重的节点');
+  });
+
   h.test('节点名含零宽字符：输出前剥离，地区/过滤/dialer-proxy 均正常', () => {
     const zw = fx.withInvisibleChars;
     const out = api.main(fx.invisibleCharsSubscription());

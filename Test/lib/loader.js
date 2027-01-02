@@ -26,6 +26,7 @@ const EXPORT_SUFFIX = `
   getMatchedNodeGroups,
   toMatchableName,
   normalizeProxyName,
+  getProxyFingerprint,
   createFunctionalGroupConfig,
   fixDialerProxy,
   buildCustomGroup,

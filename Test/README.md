@@ -56,6 +56,7 @@ pnpm install
 - `getMatchedNodeGroups`：香港 / 日本 / 美国 / 新加坡 / 台湾以及低/高倍率匹配；家宽关键词匹配（入参为已剥离零宽/不可见字符的名称，只做缓存查找与正则匹配）
 - `toMatchableName`：按 Unicode `Default_Ignorable_Code_Point` 属性剥离节点名中的不可见字符（含双向控制符、隐形运算符、隔离符、谚文填充符、组合字素连接符、BOM），保留 ZWJ/ZWNJ、变体选择符与 emoji 标签字符；供正则匹配与节点名标准化使用，纯函数不改动原节点名
 - `normalizeProxyName`：剥离零宽/不可见字符、自动补国旗、折叠空格、无变化保持原名、仅含不可见字符时保留原名兜底、仅含国旗时不产生尾随空格
+- `getProxyFingerprint`：忽略顶层 `name`、递归按键名排序后生成节点内容指纹（对象键顺序不影响结果，字段值或数组顺序不同则指纹不同）
 - `createFunctionalGroupConfig`：只补全样板（`baseOption` / 图标 / 默认 `RULE-SET` 规则），未声明的开关不输出；`ruleSetName` 生成同名键与本地缓存名的域名规则集 provider（远端文件名可经 `remoteFile` 指定），`ipRuleSetName` 生成 `${ipRuleSetName}_ip` 键与本地缓存名的 IP 规则集 provider（远端 geoip 文件名可经 `ipRemoteFile` 指定，默认同 `ipRuleSetName`）；`rules` / `ipRules` 额外规则排在默认 `RULE-SET` 之前；`providers` 在默认之后并入（同键整对象替换、不继承默认字段）；未声明 `ruleSetName` 时仅输出显式传入的 providers / rules
 - `fixDialerProxy`：引用目标不存在、为空值或空白时移除引用、无引用字段时原样返回（改名同步 / 目标 trim / 自引用移除由集成测试覆盖）
 - `buildCustomGroup`：未配置自定义节点时不生成组、缺少有效 `name` 时抛出明确错误、未重名保持原名、前缀后仍重名继续加前缀、链式代理启用但未配置节点时抛错
@@ -63,6 +64,7 @@ pnpm install
 ### 集成测试（main 覆写）
 
 - 节点过滤（缺少或空白 name、direct/reject/rematch/dns/信息节点，Concord 版另过滤 tailscale）、标准化补国旗、dialer-proxy 修复（改名同步/存活保留/过滤移除/自引用移除/目标 trim）
+- 节点去重：标准化后重名节点保留首个；内容相同但名称不同的节点按内容指纹去重并保留首个，后续节点的 dialer-proxy 引用同步指向保留节点；仅字段值不同的节点不会被指纹误判为重复
 - 名称唯一性校验：节点与策略组（含自定义节点与 GLOBAL 等组名）、节点与内置目标（DIRECT 等）重名时抛出明确错误
 - 节点名含零宽字符（`invisibleCharsSubscription`）：匹配与输出前均剥离不可见字符，地区识别、信息节点过滤、倍率判断均不受影响，输出节点名不再含不可见字符（只额外补国旗），dialer-proxy 引用同步为剥离后的名字
 - GLOBAL 策略组聚合所有策略组

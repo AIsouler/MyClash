@@ -660,7 +660,29 @@ function getIpVersionPreference() {
 }
 
 /**
- * 过滤并标准化节点：剔除缺少有效 name 及 direct/reject/rematch/tailscale/dns 类型节点，按配置过滤低/高倍率节点与非地区信息节点，去重、修复 dialer-proxy 引用，空列表时抛错
+ * 生成节点内容指纹：忽略顶层 name，递归按键名排序后序列化，用于识别内容相同但名称不同的节点
+ *
+ * @param {object} proxy 代理节点配置对象
+ */
+function getProxyFingerprint(proxy) {
+  const canonicalize = (value) => {
+    if (Array.isArray(value)) return value.map(canonicalize);
+    if (value && typeof value === 'object') {
+      const result = {};
+      for (const key of Object.keys(value).sort()) {
+        if (value[key] !== undefined) result[key] = canonicalize(value[key]);
+      }
+      return result;
+    }
+    return value;
+  };
+  const content = { ...proxy };
+  delete content.name;
+  return JSON.stringify(canonicalize(content));
+}
+
+/**
+ * 过滤并标准化节点：剔除缺少有效 name 及 direct/reject/rematch/tailscale/dns 类型节点，按配置过滤低/高倍率节点与非地区信息节点，按名称或内容指纹去重、修复 dialer-proxy 引用，空列表时抛错
  *
  * @param {object} config 机场订阅原始配置（读取 proxies 列表）
  */
@@ -702,21 +724,37 @@ function filterAndNormalizeProxies(config) {
 
   const renameMap = new Map();
   const normalizedProxies = [];
-  const uniqueNames = new Set();
+  const uniqueProxyNames = new Set();
+  const proxyFingerprintNameMap = new Map();
+  const contentDuplicateAliases = [];
 
   for (const { rawName, proxy: normalized } of filteredCandidates) {
     if (normalized.name !== rawName) {
       renameMap.set(rawName, normalized.name);
     }
-    if (!uniqueNames.has(normalized.name)) {
-      uniqueNames.add(normalized.name);
-      normalizedProxies.push(normalized);
+    if (uniqueProxyNames.has(normalized.name)) continue;
+
+    const fingerprint = getProxyFingerprint(normalized);
+    const keptName = proxyFingerprintNameMap.get(fingerprint);
+    if (keptName !== undefined) {
+      contentDuplicateAliases.push({ rawName, normalizedName: normalized.name, keptName });
+      continue;
+    }
+
+    uniqueProxyNames.add(normalized.name);
+    proxyFingerprintNameMap.set(fingerprint, normalized.name);
+    normalizedProxies.push(normalized);
+  }
+
+  for (const { rawName, normalizedName, keptName } of contentDuplicateAliases) {
+    if (uniqueProxyNames.has(normalizedName)) continue;
+    renameMap.set(normalizedName, keptName);
+    if (rawName !== normalizedName && !uniqueProxyNames.has(rawName)) {
+      renameMap.set(rawName, keptName);
     }
   }
 
-  const normalizedProxyNames = new Set(normalizedProxies.map((proxy) => proxy.name));
-
-  const filteredProxies = normalizedProxies.map((proxy) => fixDialerProxy(proxy, renameMap, normalizedProxyNames));
+  const filteredProxies = normalizedProxies.map((proxy) => fixDialerProxy(proxy, renameMap, uniqueProxyNames));
 
   if (!filteredProxies.length) {
     throw new Error('配置文件中未找到任何代理节点，请使用机场提供的配置文件进行覆写');

@@ -5,7 +5,8 @@ const { withOptions } = require('../lib/options');
 /**
  * 纯函数单元测试，四个脚本共用。
  * 覆盖：matchDomainPattern / getMatchedNodeGroups / toMatchableName / normalizeProxyName /
- *      createFunctionalGroupConfig / buildCustomGroup / fixDialerProxy / applyHostsToProxies / stripDnsSuffix /
+ *      getProxyFingerprint / createFunctionalGroupConfig / buildCustomGroup / fixDialerProxy /
+ *      applyHostsToProxies / stripDnsSuffix /
  *      isIpAddress / isLoopbackHost / shouldFilterDns / simplifyDomainPolicy
  *
  * @param {object} h 测试执行器（Harness 实例）
@@ -165,6 +166,38 @@ function runUnitTests(h, api) {
   h.test('仅含国旗 → 只保留国旗，不留尾随空格', () => {
     h.assertEqual(api.normalizeProxyName({ name: '🇭🇰' }).name, '🇭🇰');
     h.assertEqual(api.normalizeProxyName({ name: '🇭🇰  ' }).name, '🇭🇰');
+  });
+
+  h.section('单元测试 · getProxyFingerprint（节点内容指纹）');
+  h.test('忽略名称、递归忽略对象键顺序，相同内容生成相同指纹', () => {
+    const first = {
+      name: '节点 A',
+      type: 'vmess',
+      server: 'a.example.com',
+      port: 443,
+      'ws-opts': { path: '/path', headers: { Host: 'a.example.com' } },
+      alpn: ['h2', 'http/1.1'],
+    };
+    const second = {
+      alpn: ['h2', 'http/1.1'],
+      'ws-opts': { headers: { Host: 'a.example.com' }, path: '/path' },
+      port: 443,
+      server: 'a.example.com',
+      type: 'vmess',
+      name: '节点 B',
+    };
+    h.assertEqual(api.getProxyFingerprint(first), api.getProxyFingerprint(second), '内容相同应生成相同指纹');
+  });
+  h.test('字段值或数组顺序不同生成不同指纹', () => {
+    const base = { name: '节点 A', type: 'ss', server: 'a.example.com', port: 443, alpn: ['h2', 'http/1.1'] };
+    h.assert(
+      api.getProxyFingerprint(base) !== api.getProxyFingerprint({ ...base, server: 'b.example.com' }),
+      'server 不同应生成不同指纹',
+    );
+    h.assert(
+      api.getProxyFingerprint(base) !== api.getProxyFingerprint({ ...base, alpn: ['http/1.1', 'h2'] }),
+      '数组顺序不同应生成不同指纹',
+    );
   });
 
   h.section('单元测试 · createFunctionalGroupConfig（分流策略组配置工厂）');
